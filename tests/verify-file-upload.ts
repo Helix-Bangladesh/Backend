@@ -254,7 +254,7 @@ const buildProbeApp = (options: { withGuard: boolean; maxBytes?: number; counter
             data: {
                 mimeType,
                 declaredMimeType: file.mimetype,
-                storedName: buildImageFileName('toocki-product', file.originalname, mimeType, 'product'),
+                storedName: buildImageFileName('helix-product', file.originalname, mimeType, 'product'),
                 byteLength: file.buffer.length,
             },
         });
@@ -489,15 +489,15 @@ const main = async (): Promise<void> => {
         `"..." -> ${sanitizeImageBaseName('...')}`
     );
 
-    const traversed = buildImageFileName('toocki-product', '../../../etc/passwd', 'image/png', 'product');
+    const traversed = buildImageFileName('helix-product', '../../../etc/passwd', 'image/png', 'product');
 
     check(
         'a stored name carries no directory component and no traversal',
-        !traversed.includes('/') && !traversed.includes('..') && traversed.startsWith('toocki-product-passwd-'),
+        !traversed.includes('/') && !traversed.includes('..') && traversed.startsWith('helix-product-passwd-'),
         traversed
     );
 
-    const doubleExtension = buildImageFileName('toocki-product', 'file.jpg.php', 'image/png', 'product');
+    const doubleExtension = buildImageFileName('helix-product', 'file.jpg.php', 'image/png', 'product');
 
     check(
         'a double extension cannot survive: the extension comes from the bytes',
@@ -506,8 +506,8 @@ const main = async (): Promise<void> => {
     );
     check(
         'the same bytes sent as photo.jpg are stored as .webp, not .jpg',
-        buildImageFileName('toocki-product', 'photo.jpg', 'image/webp', 'product').endsWith('.webp'),
-        buildImageFileName('toocki-product', 'photo.jpg', 'image/webp', 'product')
+        buildImageFileName('helix-product', 'photo.jpg', 'image/webp', 'product').endsWith('.webp'),
+        buildImageFileName('helix-product', 'photo.jpg', 'image/webp', 'product')
     );
     check(
         'two names built from the same input differ (nothing is overwritten)',
@@ -517,11 +517,11 @@ const main = async (): Promise<void> => {
     check(
         'a very long name is capped and cannot end in a separator',
         (() => {
-            const long = buildImageFileName('toocki-product', `${'a'.repeat(400)}.png`, 'image/png', 'product');
+            const long = buildImageFileName('helix-product', `${'a'.repeat(400)}.png`, 'image/png', 'product');
 
             return long.length < 200 && !/[.-]{2,}/.test(long) && !/[.-]$/.test(long.replace(/\.[a-z]+$/, ''));
         })(),
-        `length ${buildImageFileName('toocki-product', `${'a'.repeat(400)}.png`, 'image/png', 'product').length}`
+        `length ${buildImageFileName('helix-product', `${'a'.repeat(400)}.png`, 'image/png', 'product').length}`
     );
 
     /* ── C. end-to-end through the real pipeline ──────────────────────── */

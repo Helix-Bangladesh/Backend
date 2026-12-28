@@ -17,8 +17,8 @@ export interface ImageKitConfig {
   privateKey: string;
 }
 
-const TEST_FOLDER = '/toocki/test';
-const DEFAULT_FILENAME_PREFIX = 'toocki-test';
+const TEST_FOLDER = '/helix/test';
+const DEFAULT_FILENAME_PREFIX = 'helix-test';
 /**
  * The ImageKit destination folder per asset type.
  *
@@ -28,28 +28,28 @@ const DEFAULT_FILENAME_PREFIX = 'toocki-test';
  * error rather than a silent one-folder-vs-another bug.
  */
 export const MEDIA_FOLDER_BY_TYPE: Record<MediaAssetType, string> = {
-  product: '/toocki/products',
-  combo: '/toocki/combos',
-  campaign: '/toocki/campaigns',
-  'brand-logo': '/toocki/brand-logos',
-  article: '/toocki/articles',
-  'hero-slide': '/toocki/hero-slides',
-  'category-banner': '/toocki/category-banners',
-  'category-image': '/toocki/category-images',
+  product: '/helix/products',
+  combo: '/helix/combos',
+  campaign: '/helix/campaigns',
+  'brand-logo': '/helix/brand-logos',
+  article: '/helix/articles',
+  'hero-slide': '/helix/hero-slides',
+  'category-banner': '/helix/category-banners',
+  'category-image': '/helix/category-images',
   // Review images are temporarily disabled.
-  // review: '/toocki/reviews',
+  // review: '/helix/reviews',
 };
 const MEDIA_FILENAME_PREFIX_BY_TYPE: Record<MediaAssetType, string> = {
-  product: 'toocki-product',
-  combo: 'toocki-combo',
-  campaign: 'toocki-campaign',
-  'brand-logo': 'toocki-brand-logo',
-  article: 'toocki-article',
-  'hero-slide': 'toocki-hero-slide',
-  'category-banner': 'toocki-category-banner',
-  'category-image': 'toocki-category-image',
+  product: 'helix-product',
+  combo: 'helix-combo',
+  campaign: 'helix-campaign',
+  'brand-logo': 'helix-brand-logo',
+  article: 'helix-article',
+  'hero-slide': 'helix-hero-slide',
+  'category-banner': 'helix-category-banner',
+  'category-image': 'helix-category-image',
   // Review images are temporarily disabled.
-  // review: 'toocki-review',
+  // review: 'helix-review',
 };
 
 /**
