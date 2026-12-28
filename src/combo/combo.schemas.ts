@@ -57,7 +57,7 @@ const comboFields = {
  * is usable).
  *
  * `category` and `brand` are accepted on create only, matching
- * `body.category || 'combo'` / `body.brand || 'G Bundle'`. They are absent
+ * `body.category || 'combo'` / `body.brand || 'Helix Bundle'`. They are absent
  * from the update schema because the controller's existing `allowed` allowlist
  * never permitted them there.
  */

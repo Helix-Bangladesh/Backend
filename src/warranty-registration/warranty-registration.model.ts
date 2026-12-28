@@ -11,7 +11,7 @@ export const WARRANTY_PRODUCTS = [
 ] as const;
 
 export const WARRANTY_PLACES = [
-    'G website',
+    'Helix website',
     'Daraz',
     'Pickaboo',
     'Retail store',

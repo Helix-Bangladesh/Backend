@@ -103,7 +103,7 @@ const escapeRegex = (value: string): string =>
  *                 example: "For Travel"
  *               brand:
  *                 type: string
- *                 default: "G Bundle"
+ *                 default: "Helix Bundle"
  *               images:
  *                 type: array
  *                 items:
@@ -179,7 +179,7 @@ export const createCombo = async (req: Request, res: Response): Promise<void> =>
         const data = {
             ...body,
             category: body.category || 'combo',
-            brand: body.brand || 'G Bundle',
+            brand: body.brand || 'Helix Bundle',
             slug: slugify(body.title),
             rating: 0,
             numReviews: 0,

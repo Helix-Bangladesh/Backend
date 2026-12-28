@@ -115,7 +115,7 @@ export const BD_DISTRICTS: readonly string[] = [
  * Dhaka district's upazilas — the only Dhaka addresses that are *not* priced as
  * city addresses.
  *
- * This is a G V1 business policy, not an official courier
+ * This is a Helix V1 business policy, not an official courier
  * classification, and it is checked **before** the city list below so the
  * overlap (`Dhamrai` and `Nawabganj` appear in both datasets) keeps its existing
  * meaning.

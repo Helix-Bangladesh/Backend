@@ -15,14 +15,14 @@ const startServer = async (): Promise<void> => {
   const port = Number(process.env.PORT) || 5000;
 
   app.listen(port, () => {
-    console.log(`G backend running on http://localhost:${port}`);
+    console.log(`Helix backend running on http://localhost:${port}`);
     console.log(`Swagger docs at http://localhost:${port}/api/docs`);
   });
 };
 
 startServer().catch((error) => {
   console.error(
-    'Failed to start G backend:',
+    'Failed to start Helix backend:',
     error instanceof Error ? error.message : error
   );
   process.exit(1);

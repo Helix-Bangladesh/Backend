@@ -67,9 +67,9 @@ export const sendPasswordResetEmail = async (to: string, token: string): Promise
   const html = `
     <div style="margin:0;padding:24px;background:#f7f5f2;font-family:Arial,Helvetica,sans-serif;color:#1f2933;">
       <div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:12px;padding:32px;">
-        <h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;">Reset your G password</h1>
+        <h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;">Reset your Helix password</h1>
         <p style="margin:0 0 16px;font-size:15px;line-height:1.6;">
-          We received a request to reset the password for your G account.
+          We received a request to reset the password for your Helix account.
           Click the button below to choose a new password.
         </p>
         <p style="margin:0 0 24px;">
@@ -96,9 +96,9 @@ export const sendPasswordResetEmail = async (to: string, token: string): Promise
   await getTransporter().sendMail({
     from,
     to,
-    subject: 'Reset your G password',
+    subject: 'Reset your Helix password',
     text:
-      'We received a request to reset your G password.\n\n' +
+      'We received a request to reset your Helix password.\n\n' +
       `Choose a new password here (valid for 1 hour):\n${resetLink}\n\n` +
       'If you did not request this, you can ignore this email. Your password will not change.',
 
@@ -127,12 +127,12 @@ export const sendAdminOtpEmail = async (
   const html = `
     <div style="margin:0;padding:24px;background:#f7f5f2;font-family:Arial,Helvetica,sans-serif;color:#1f2933;">
       <div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:12px;padding:32px;">
-        <h1 style="margin:0 0 8px;font-size:22px;line-height:1.3;">G Admin</h1>
+        <h1 style="margin:0 0 8px;font-size:22px;line-height:1.3;">Helix Admin</h1>
         <p style="margin:0 0 16px;font-size:13px;line-height:1.6;color:#6b7280;text-transform:uppercase;letter-spacing:1px;">
           Admin sign-in verification code
         </p>
         <p style="margin:0 0 16px;font-size:15px;line-height:1.6;">
-          Use the code below to finish signing in to the G admin portal.
+          Use the code below to finish signing in to the Helix admin portal.
         </p>
         <p style="margin:0 0 24px;font-size:28px;font-weight:bold;letter-spacing:8px;color:#1f2933;">${otp}</p>
         <p style="margin:0 0 16px;font-size:14px;line-height:1.6;">
@@ -148,9 +148,9 @@ export const sendAdminOtpEmail = async (
   await getTransporter().sendMail({
     from,
     to,
-    subject: 'G Admin — your verification code',
+    subject: 'Helix Admin — your verification code',
     text:
-      `Your G Admin verification code is ${otp}. ` +
+      `Your Helix Admin verification code is ${otp}. ` +
       `It expires in ${ttlMinutes} minute${ttlMinutes === 1 ? '' : 's'} and can only be used once.`,
     html,
   });

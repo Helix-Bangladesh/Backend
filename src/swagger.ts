@@ -6,11 +6,11 @@ const options: swaggerJsdoc.Options = {
   definition: {
     openapi: '3.0.0',
     info: {
-      title: 'G API',
+      title: 'Helix API',
       version: '1.0.0',
-      description: 'REST API for G — mobile accessories online store',
+      description: 'REST API for Helix — mobile accessories online store',
       contact: {
-        name: 'G',
+        name: 'Helix',
       },
     },
     servers: [
@@ -80,7 +80,7 @@ export const createApiDocsHandlers = (
         ...serve,
         setup(swaggerSpec, {
             customCss: '.swagger-ui .topbar { display: none }',
-            customSiteTitle: 'G API Docs',
+            customSiteTitle: 'Helix API Docs',
         }),
     ];
 };

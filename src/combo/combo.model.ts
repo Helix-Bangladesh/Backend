@@ -21,7 +21,7 @@ export interface ICombo {
     includedItems: string[];      // e.g. ["Power Bank", "Cable", "Wall Charger"]
     routineTag: string;           // e.g. "For Travel", "For Your Desk"
     category: string;             // Always "combo" — for frontend filtering
-    brand: string;                // "G Bundle"
+    brand: string;                // "Helix Bundle"
     images: string[];
     hoverImage?: string;         // Alternate image shown on hover — same as Product model
     size: string;                 // e.g. "5-piece set" — used by comboSetLabel on the frontend
@@ -108,7 +108,7 @@ const ComboSchema = new Schema<IComboDocument>(
 
         brand: {
             type: String,
-            default: 'G Bundle',
+            default: 'Helix Bundle',
             trim: true,
         },
 

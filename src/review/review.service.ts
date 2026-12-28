@@ -179,7 +179,7 @@ const serializePublicReview = (review: LeanReview) => {
         comment: review.comment,
         images: review.images ?? [],
         verifiedPurchase: review.verifiedPurchase,
-        authorName: author || 'G customer',
+        authorName: author || 'Helix customer',
         createdAt: review.createdAt,
     };
 };

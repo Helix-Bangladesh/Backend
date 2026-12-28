@@ -192,7 +192,7 @@ const seed = async (): Promise<void> => {
                 category,
                 description: `${shortName} by ${brand} — ${specs.join(', ')}. Genuine ${brand} ${
                     CATEGORY_LABELS[category] ?? 'product'
-                }, available now at G.`,
+                }, available now at Helix.`,
                 ingredients: specs.join('\n'),
                 keyIngredients: specs.map((name) => ({ name })),
                 price,

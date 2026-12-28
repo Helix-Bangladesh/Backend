@@ -386,7 +386,7 @@ export const loginUser = async (req: Request, res: Response): Promise<void> => {
  *   post:
  *     tags: [Auth]
  *     summary: Login or register via Google OAuth
- *     description: Verifies a Google ID token and returns a G JWT.
+ *     description: Verifies a Google ID token and returns a Helix JWT.
  *     requestBody:
  *       required: true
  *       content:
@@ -485,7 +485,7 @@ export const googleLogin = async (req: Request, res: Response): Promise<void> =>
       });
     }
 
-    // Generate G JWT
+    // Generate Helix JWT
     const token = generateToken({ id: user._id.toString(), role: user.role });
     const { maxAgeMs } = resolveSessionTtl();
 

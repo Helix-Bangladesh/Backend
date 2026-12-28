@@ -237,7 +237,7 @@ const createApp = (options: CreateAppOptions = {}): express.Application => {
 
   // Root API health check
   app.get('/api', (_req, res) => {
-    res.json({ message: 'G API is running', timestamp: new Date().toISOString() });
+    res.json({ message: 'Helix API is running', timestamp: new Date().toISOString() });
   });
 
   // Routes — auth rate-limited

@@ -57,7 +57,7 @@ export interface IBlogPost {
     coverImage?: string;
     /** The structured Tiptap JSON document. */
     content: TiptapDoc;
-    /** Display name, e.g. "G". */
+    /** Display name, e.g. "Helix". */
     author: string;
     /** Optional page `<title>`. Falls back to `title` when absent. */
     seoTitle?: string;
@@ -111,7 +111,7 @@ const BlogPostSchema = new Schema<IBlogPostDocument>(
         author: {
             type: String,
             trim: true,
-            default: 'G',
+            default: 'Helix',
             maxlength: [MAX_BLOG_AUTHOR_LENGTH, `Author cannot exceed ${MAX_BLOG_AUTHOR_LENGTH} characters`],
         },
         seoTitle: {
