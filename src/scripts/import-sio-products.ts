@@ -35,6 +35,25 @@ const REQUIRED_CATEGORIES = [
 type Options = { apply: boolean; stockPath?: string };
 type StockMap = Record<string, number>;
 
+const stockKeysFor = (products: SioCatalogProduct[]): string[] =>
+  products.flatMap((product) =>
+    product.variants.length ? product.variants.map((variant) => variant.sku) : [product.sku]
+  );
+
+const validateImage = (
+  image: string,
+  label: string,
+  publicRoots: string[]
+): void => {
+  if (!image.startsWith('/products/sio/') || !image.endsWith('.webp')) {
+    throw new Error(`${label}: unexpected product image path "${image}"`);
+  }
+  for (const root of publicRoots) {
+    const asset = path.join(root, image.replace(/^\//, ''));
+    if (!fs.existsSync(asset)) throw new Error(`${label}: missing asset ${asset}`);
+  }
+};
+
 const HELP = `Usage:
   npm run import:sio -- [--dry-run]
   npm run import:sio -- --apply --stock <path-to-stock.json>
@@ -97,8 +116,16 @@ function validateCatalog(products: SioCatalogProduct[]): void {
     if (!Number.isInteger(product.price) || product.price <= 0) {
       throw new Error(`${label}: price must be a positive integer`);
     }
-    if (product.compareAtPrice !== null) {
-      throw new Error(`${label}: compareAtPrice is not configured for the initial SIO import`);
+    if (
+      product.compareAtPrice === null ||
+      !Number.isInteger(product.compareAtPrice) ||
+      product.compareAtPrice <= product.price
+    ) {
+      throw new Error(`${label}: compareAtPrice must be higher than the selling price`);
+    }
+    const gap = product.compareAtPrice - product.price;
+    if (gap < 300 || gap > 400) {
+      throw new Error(`${label}: original price must be BDT 300–400 above the selling price`);
     }
     if (!product.title.trim() || product.title.length > 150) {
       throw new Error(`${label}: title must be 1–150 characters`);
@@ -119,13 +146,37 @@ function validateCatalog(products: SioCatalogProduct[]): void {
       throw new Error(`${label}: catalog stock must be null or a non-negative integer`);
     }
 
-    for (const image of product.images) {
-      if (!image.startsWith('/products/sio/') || !image.endsWith('.webp')) {
-        throw new Error(`${label}: unexpected product image path "${image}"`);
+    for (const image of product.images) validateImage(image, label, publicRoots);
+
+    const labels = new Set<string>();
+    for (const variant of product.variants) {
+      const variantLabel = `${label}/${variant.sku}`;
+      if (!variant.sku || skus.has(variant.sku)) {
+        throw new Error(`${variantLabel}: missing or duplicate colour-variant SKU`);
       }
-      for (const root of publicRoots) {
-        const asset = path.join(root, image.replace(/^\//, ''));
-        if (!fs.existsSync(asset)) throw new Error(`${label}: missing asset ${asset}`);
+      skus.add(variant.sku);
+      const colour = variant.label.trim();
+      if (!colour || labels.has(colour.toLowerCase())) {
+        throw new Error(`${variantLabel}: missing or duplicate colour label`);
+      }
+      labels.add(colour.toLowerCase());
+      if (!Number.isInteger(variant.price) || variant.price <= 0) {
+        throw new Error(`${variantLabel}: selling price must be a positive integer`);
+      }
+      if (!Number.isInteger(variant.compareAtPrice) || variant.compareAtPrice <= variant.price) {
+        throw new Error(`${variantLabel}: original price must be higher than selling price`);
+      }
+      const variantGap = variant.compareAtPrice - variant.price;
+      if (variantGap < 300 || variantGap > 400) {
+        throw new Error(`${variantLabel}: original price must be BDT 300–400 above selling price`);
+      }
+      if (variant.stock !== null) throw new Error(`${variantLabel}: catalog stock must remain null`);
+      for (const image of [variant.image, ...variant.images]) validateImage(image, variantLabel, publicRoots);
+    }
+    if (product.variants.length > 0) {
+      const first = product.variants[0];
+      if (product.price !== first.price || product.compareAtPrice !== first.compareAtPrice) {
+        throw new Error(`${label}: product price must mirror its first colour variant`);
       }
     }
   }
@@ -152,24 +203,25 @@ function loadStock(stockPath: string, products: SioCatalogProduct[]): StockMap {
     throw new Error('Stock JSON must be an object or an array.');
   }
 
-  const known = new Set(products.map((product) => product.sku));
+  const requiredKeys = stockKeysFor(products);
+  const known = new Set(requiredKeys);
   const unknown = Object.keys(source).filter((sku) => !known.has(sku));
   if (unknown.length > 0) console.warn(`⚠️  Ignoring stock for SKUs outside this import: ${unknown.join(', ')}`);
 
   const stock: StockMap = {};
   const missing: string[] = [];
   const invalid: string[] = [];
-  for (const product of products) {
-    if (!(product.sku in source)) {
-      missing.push(product.sku);
+  for (const key of requiredKeys) {
+    if (!(key in source)) {
+      missing.push(key);
       continue;
     }
-    const value = source[product.sku];
+    const value = source[key];
     if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
-      invalid.push(`${product.sku}=${JSON.stringify(value)}`);
+      invalid.push(`${key}=${JSON.stringify(value)}`);
       continue;
     }
-    stock[product.sku] = value;
+    stock[key] = value;
   }
   if (missing.length > 0) throw new Error(`Stock file is missing SKUs:\n  ${missing.join('\n  ')}`);
   if (invalid.length > 0) {
@@ -181,22 +233,27 @@ function loadStock(stockPath: string, products: SioCatalogProduct[]): StockMap {
 function printSummary(products: SioCatalogProduct[], stock?: StockMap): void {
   const cables = products.filter((product) => product.category === 'cables').length;
   const chargers = products.filter((product) => product.category === 'chargers').length;
-  const prices = products.map((product) => product.price);
-  console.log(`SIO catalogue: ${products.length} SKUs (${cables} cables, ${chargers} chargers)`);
-  console.log(`Provisional price range: BDT ${Math.min(...prices)}–${Math.max(...prices)}`);
+  const variantCount = products.reduce((sum, product) => sum + product.variants.length, 0);
+  const keys = stockKeysFor(products);
+  const prices = products.flatMap((product) => product.variants.map((variant) => variant.price).concat(product.price));
+  console.log(`SIO catalogue: ${products.length} products / ${variantCount} colour variants (${cables} cable products, ${chargers} charger products)`);
+  console.log(`Provisional selling-price range: BDT ${Math.min(...prices)}–${Math.max(...prices)}`);
   if (stock) {
-    const units = products.reduce((sum, product) => sum + stock[product.sku], 0);
-    const zero = products.filter((product) => stock[product.sku] === 0).map((product) => product.sku);
-    console.log(`Stock: ${units} total units across ${products.length} SKUs`);
+    const units = keys.reduce((sum, key) => sum + stock[key], 0);
+    const zero = keys.filter((key) => stock[key] === 0);
+    console.log(`Stock: ${units} total units across ${keys.length} SKUs`);
     if (zero.length > 0) console.log(`Zero-stock SKUs (${zero.length}): ${zero.join(', ')}`);
     console.log('\nSKU → stock:');
-    for (const product of products) console.log(`  ${product.sku} = ${stock[product.sku]}`);
+    for (const key of keys) console.log(`  ${key} = ${stock[key]}`);
   } else {
     console.log('Stock: not supplied — dry-run only.');
   }
   console.log('\nProducts:');
   for (const product of products) {
-    console.log(`  ${product.sku} | BDT ${product.price} | ${product.title}`);
+    const options = product.variants.length
+      ? product.variants.map((variant) => `${variant.label} BDT ${variant.price} (was ${variant.compareAtPrice})`).join(' · ')
+      : `BDT ${product.price} (was ${product.compareAtPrice})`;
+    console.log(`  ${product.title}\n    ${options}`);
   }
 }
 
@@ -242,6 +299,19 @@ async function applyImport(products: SioCatalogProduct[], stock: StockMap): Prom
       continue;
     }
 
+    const sizeOptions = product.variants.map((variant) => ({
+      label: variant.label,
+      sku: variant.sku,
+      price: variant.price,
+      compareAtPrice: variant.compareAtPrice,
+      stock: stock[variant.sku],
+      image: variant.image,
+      images: variant.images,
+    }));
+    const stockTotal = sizeOptions.length > 0
+      ? sizeOptions.reduce((sum, variant) => sum + variant.stock, 0)
+      : stock[product.sku];
+
     await Product.create({
       title: product.title,
       shortName: product.shortName,
@@ -251,11 +321,14 @@ async function applyImport(products: SioCatalogProduct[], stock: StockMap): Prom
       ingredients: product.ingredients,
       howToUse: product.howToUse,
       keyIngredients: product.keyIngredients,
-      price: product.price,
+      // Stored price is the original; salePrice is what the customer pays.
+      price: product.compareAtPrice ?? product.price,
+      ...(product.compareAtPrice ? { salePrice: product.price } : {}),
       images: product.images,
       hoverImage: product.images[1] ?? product.images[0],
       volume: product.volume,
-      stock: stock[product.sku],
+      stock: stockTotal,
+      ...(sizeOptions.length > 0 ? { sizeOptions } : {}),
       lowStockThreshold: 5,
       availabilityMode: 'in_stock',
       isBestSeller: false,
@@ -263,7 +336,7 @@ async function applyImport(products: SioCatalogProduct[], stock: StockMap): Prom
       isPopularPick: false,
     });
     created += 1;
-    console.log(`+ ${product.sku} — BDT ${product.price}, stock ${stock[product.sku]}`);
+    console.log(`+ ${product.title} — ${sizeOptions.length || 1} option(s), BDT ${product.price}, stock ${stockTotal}`);
   }
 
   const sioCount = await Product.countDocuments({ brand: BRAND_NAME });

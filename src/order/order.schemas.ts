@@ -19,6 +19,7 @@ const orderItemSchema = z
         itemId: z.string().regex(OBJECT_ID_PATTERN, 'Invalid item id').optional(),
         productId: z.string().regex(OBJECT_ID_PATTERN, 'Invalid item id').optional(),
         itemType: z.enum(['product', 'combo']),
+        variantLabel: z.string().trim().min(1).max(80).optional(),
         quantity: numericField(z.coerce.number().int().positive().max(MAX_ORDER_ITEM_QUANTITY)),
     })
     .refine((item) => item.itemId !== undefined || item.productId !== undefined, {

@@ -443,6 +443,21 @@ export const applyManualInventoryOperation = async (
     const model = resolveItemModel(input.itemType);
     const isAdjustment = input.transactionType === 'MANUAL_ADJUSTMENT';
 
+    if (input.itemType === 'product') {
+        const variantProduct = await Product.findById(itemObjectId)
+            .select('sizeOptions.label')
+            .lean()
+            .exec();
+        if (Array.isArray((variantProduct as { sizeOptions?: unknown[] } | null)?.sizeOptions) &&
+            ((variantProduct as { sizeOptions?: unknown[] }).sizeOptions?.length ?? 0) > 0) {
+            throw createInventoryTransactionError(
+                409,
+                'This product is stocked by colour variant. Adjust each colour from the product editor.',
+                'variant_stock_requires_option'
+            );
+        }
+    }
+
     if (isAdjustment && input.targetStock === undefined) {
         throw createInventoryTransactionError(
             400,
@@ -584,6 +599,24 @@ export type OrderItemStockLine = {
     itemType: InventoryItemType;
     itemId: string;
     quantity: number;
+    /** Selected colour option whose stock must move with the product aggregate. */
+    variantLabel?: string;
+};
+
+/**
+ * The ledger has one row per order + catalog item. An order can contain two
+ * colours of the same product, so stock movements are summed per itemId before
+ * the ledger row is written; per-option stock is still adjusted by the caller.
+ */
+const aggregateOrderStockLines = (lines: OrderItemStockLine[]): OrderItemStockLine[] => {
+    const totals = new Map<string, OrderItemStockLine>();
+    for (const line of lines) {
+        const key = `${line.itemType}:${line.itemId}`;
+        const existing = totals.get(key);
+        if (existing) existing.quantity += line.quantity;
+        else totals.set(key, { itemType: line.itemType, itemId: line.itemId, quantity: line.quantity });
+    }
+    return Array.from(totals.values());
 };
 
 /**
@@ -596,7 +629,7 @@ export const recordOrderStockDeductions = async (
     lines: OrderItemStockLine[],
     session: mongoose.ClientSession
 ): Promise<void> => {
-    for (const line of lines) {
+    for (const line of aggregateOrderStockLines(lines)) {
         const itemObjectId = toInventoryObjectId(line.itemId, 'itemId');
         const item = await resolveItemModel(line.itemType)
             .findById(itemObjectId)
@@ -642,7 +675,7 @@ export const recordCancellationRestorations = async (
     lines: OrderItemStockLine[],
     session: mongoose.ClientSession
 ): Promise<void> => {
-    for (const line of lines) {
+    for (const line of aggregateOrderStockLines(lines)) {
         const itemObjectId = toInventoryObjectId(line.itemId, 'itemId');
         const item = await resolveItemModel(line.itemType)
             .findById(itemObjectId)
@@ -684,7 +717,7 @@ export const recordReturnRestorations = async (
     lines: OrderItemStockLine[],
     session: mongoose.ClientSession
 ): Promise<void> => {
-    for (const line of lines) {
+    for (const line of aggregateOrderStockLines(lines)) {
         const itemObjectId = toInventoryObjectId(line.itemId, 'itemId');
         const item = await resolveItemModel(line.itemType)
             .findById(itemObjectId)
@@ -726,7 +759,7 @@ export const recordReplacementDeductions = async (
     lines: OrderItemStockLine[],
     session: mongoose.ClientSession
 ): Promise<void> => {
-    for (const line of lines) {
+    for (const line of aggregateOrderStockLines(lines)) {
         const itemObjectId = toInventoryObjectId(line.itemId, 'itemId');
         const item = await resolveItemModel(line.itemType)
             .findById(itemObjectId)

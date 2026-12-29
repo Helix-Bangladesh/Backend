@@ -14,6 +14,7 @@ import {
 import { normalizeOptionalLowStockThreshold } from '../inventory/inventory.service';
 import { applyCatalogStockChange } from '../inventory/inventory-transaction.service';
 import { normalizeVolume } from './product-volume';
+import { normalizeProductVariants, variantBasePricing } from './product-variants';
 import {
   buildActivityChanges,
   pickActivitySnapshot,
@@ -87,6 +88,7 @@ type ProductMutationBody = Partial<
     | 'highlights'
     | 'price'
     | 'salePrice'
+    | 'sizeOptions'
     | 'badge'
     | 'images'
     | 'media'
@@ -116,6 +118,7 @@ const mutationFields: (keyof ProductMutationBody)[] = [
   'highlights',
   'price',
   'salePrice',
+  'sizeOptions',
   'badge',
   'images',
   'media',
@@ -320,6 +323,28 @@ const normalizeInventoryFields = (body: ProductMutationBody): void => {
   if (rawVolume !== undefined) {
     body.volume = normalizeVolume(rawVolume) as string;
   }
+
+  const variants = normalizeProductVariants((body as Record<string, unknown>).sizeOptions);
+  if (variants !== undefined) {
+    body.sizeOptions = variants;
+  }
+};
+
+/**
+ * Variant products mirror their first option at the top level: that keeps
+ * listing cards, filters and the default quick-add price aligned with the
+ * default colour. Stock is the sum of every option.
+ */
+const applyVariantBaseFields = (body: ProductMutationBody): void => {
+  if (!body.sizeOptions?.length) return;
+  const base = variantBasePricing(body.sizeOptions);
+  body.price = base.price;
+  if (base.salePrice === undefined) {
+    body.salePrice = undefined;
+  } else {
+    body.salePrice = base.salePrice;
+  }
+  body.stock = base.stock;
 };
 
 const normalizePreOrderFields = (body: ProductMutationBody): void => {
@@ -688,6 +713,13 @@ export const createProduct = async (req: Request, res: Response): Promise<void> 
     normalizeProductTextFields(body);
     normalizeInventoryFields(body);
     normalizePreOrderFields(body);
+    applyVariantBaseFields(body);
+    if (body.sizeOptions?.length && body.availabilityMode === 'pre_order') {
+      throw Object.assign(new Error('Products with colour variants cannot be pre-order'), {
+        statusCode: 400,
+        code: 'invalid_product_variants',
+      });
+    }
     const normalizedCrossSellRecommendations = await normalizeCrossSellRecommendations(
       undefined,
       (body as Record<string, unknown>).crossSellRecommendations
@@ -820,6 +852,27 @@ export const updateProduct = async (req: Request, res: Response): Promise<void> 
     normalizeProductTextFields(body);
     normalizeInventoryFields(body);
     normalizePreOrderFields(body);
+    const existingVariants = Array.isArray(product.sizeOptions) ? product.sizeOptions : [];
+    if (body.sizeOptions === undefined && existingVariants.length > 0) {
+      const touchesPricing = body.price !== undefined || body.salePrice !== undefined;
+      const touchesStock = body.stock !== undefined && body.stock !== product.stock;
+      if (touchesPricing || touchesStock) {
+        throw Object.assign(
+          new Error('This product is priced and stocked by colour variant; update its colour variants instead'),
+          { statusCode: 400, code: 'variant_fields_required' }
+        );
+      }
+    }
+    applyVariantBaseFields(body);
+    if (body.sizeOptions?.length) {
+      const nextAvailability = body.availabilityMode ?? product.availabilityMode ?? 'in_stock';
+      if (nextAvailability === 'pre_order') {
+        throw Object.assign(new Error('Products with colour variants cannot be pre-order'), {
+          statusCode: 400,
+          code: 'invalid_product_variants',
+        });
+      }
+    }
     const normalizedCrossSellRecommendations = await normalizeCrossSellRecommendations(
       id,
       (body as Record<string, unknown>).crossSellRecommendations

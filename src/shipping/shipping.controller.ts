@@ -4,6 +4,7 @@ import { Combo } from '../combo/combo.model';
 import { AuthenticatedRequest } from '../middleware/auth.middleware';
 import { sanitizeErrorMessage } from '../middleware/error.middleware';
 import { Product } from '../product/product.model';
+import { selectProductVariant, type ProductVariantOption } from '../product/product-variants';
 import type { ShippingSettingsInput } from './shipping.schemas';
 import {
   calculateAutomaticPromotion,
@@ -39,20 +40,38 @@ const resolveQuoteItems = async (rawItems: any[]): Promise<DiscountableOrderItem
     const source =
       itemType === 'combo'
         ? await Combo.findById(itemId).select('_id title price category').lean().exec()
-        : await Product.findById(itemId).select('_id title price salePrice category').lean().exec();
+        : await Product.findById(itemId).select('_id title price salePrice category sizeOptions').lean().exec();
 
     if (!source) {
       throw new Error(`${itemType === 'combo' ? 'Combo' : 'Product'} not found`);
     }
 
-    const productSource = source as { price: number; salePrice?: number };
+    const productSource = source as {
+      price: number;
+      salePrice?: number;
+      sizeOptions?: ProductVariantOption[];
+    };
+    const selected = itemType === 'product'
+      ? selectProductVariant(productSource, typeof item.variantLabel === 'string' ? item.variantLabel : undefined)
+      : { variant: undefined, notFound: false };
+    if (selected.notFound) throw new Error('Selected colour variant is no longer available');
+
+    const variant = selected.variant;
     resolved.push({
       itemType,
       sourceId: source._id as mongoose.Types.ObjectId,
       title: source.title,
       quantity,
-      price: itemType === 'product' && productSource.salePrice != null ? productSource.salePrice : productSource.price,
-      originalPrice: productSource.price,
+      price: variant
+        ? variant.price
+        : itemType === 'product' && productSource.salePrice != null
+          ? productSource.salePrice
+          : productSource.price,
+      originalPrice: variant
+        ? variant.compareAtPrice && variant.compareAtPrice > variant.price
+          ? variant.compareAtPrice
+          : variant.price
+        : productSource.price,
       category: source.category,
     });
   }

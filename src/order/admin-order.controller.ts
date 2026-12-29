@@ -28,6 +28,8 @@ type AdminOrderItem = {
   productId?: string;
   comboId?: string;
   title: string;
+  variantLabel?: string;
+  variantSku?: string;
   quantity: number;
   price: number;
   thumbnail: string;
@@ -61,6 +63,8 @@ type RawOrderRecord = {
     product?: string | mongoose.Types.ObjectId | null;
     combo?: string | mongoose.Types.ObjectId | null;
     title?: string;
+    variantLabel?: string;
+    variantSku?: string;
     quantity?: number;
     price?: number;
     thumbnail?: string;
@@ -273,11 +277,26 @@ const restoreCancelledOrderItemStock = async (
         { $inc: { stock: quantity } },
         { returnDocument: 'after', session }
       ).exec()
-      : await Product.findByIdAndUpdate(
-        item.sourceId,
-        { $inc: { stock: quantity } },
-        { returnDocument: 'after', session }
-      ).exec();
+      : item.variantLabel
+        ? await Product.findOneAndUpdate(
+          { _id: item.sourceId, 'sizeOptions.label': item.variantLabel },
+          {
+            $inc: {
+              stock: quantity,
+              'sizeOptions.$[variant].stock': quantity,
+            },
+          },
+          {
+            returnDocument: 'after',
+            session,
+            arrayFilters: [{ 'variant.label': item.variantLabel }],
+          }
+        ).exec()
+        : await Product.findByIdAndUpdate(
+          item.sourceId,
+          { $inc: { stock: quantity } },
+          { returnDocument: 'after', session }
+        ).exec();
 
   if (!updatedItem) {
     throw createHttpError(
@@ -314,6 +333,8 @@ const formatOrderItems = (items: RawOrderRecord['items']): AdminOrderItem[] =>
     productId: item.product ? item.product.toString() : undefined,
     comboId: item.combo ? item.combo.toString() : undefined,
     title: item.title ?? 'Untitled item',
+    variantLabel: item.variantLabel,
+    variantSku: item.variantSku,
     quantity: item.quantity ?? 0,
     price: item.price ?? 0,
     thumbnail: item.thumbnail ?? '',

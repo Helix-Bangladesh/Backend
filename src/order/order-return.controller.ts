@@ -53,7 +53,12 @@ const regularReturnItems = (order: IOrderDocument): OrderItemStockLine[] => {
     if (!Number.isInteger(item.quantity) || item.quantity <= 0) {
       throw createHttpError(400, `Order item ${item.title} has an invalid quantity`);
     }
-    lines.push({ itemType: item.itemType, itemId: item.sourceId, quantity: item.quantity });
+    lines.push({
+      itemType: item.itemType,
+      itemId: item.sourceId,
+      quantity: item.quantity,
+      variantLabel: item.variantLabel,
+    });
   }
 
   return lines;
@@ -74,11 +79,26 @@ const restoreReturnedStock = async (
           { $inc: { stock: line.quantity } },
           { returnDocument: 'after', session }
         ).exec()
-        : await Product.findByIdAndUpdate(
-          line.itemId,
-          { $inc: { stock: line.quantity } },
-          { returnDocument: 'after', session }
-        ).exec();
+        : line.variantLabel
+          ? await Product.findOneAndUpdate(
+            { _id: line.itemId, 'sizeOptions.label': line.variantLabel },
+            {
+              $inc: {
+                stock: line.quantity,
+                'sizeOptions.$[variant].stock': line.quantity,
+              },
+            },
+            {
+              returnDocument: 'after',
+              session,
+              arrayFilters: [{ 'variant.label': line.variantLabel }],
+            }
+          ).exec()
+          : await Product.findByIdAndUpdate(
+            line.itemId,
+            { $inc: { stock: line.quantity } },
+            { returnDocument: 'after', session }
+          ).exec();
 
     // A deleted catalog item has no inventory row to adjust; the refund/replacement
     // decision can still proceed without resurrecting it.
@@ -107,11 +127,30 @@ const dispatchReplacementStock = async (
           { $inc: { stock: -line.quantity } },
           { returnDocument: 'after', session }
         ).exec()
-        : await Product.findOneAndUpdate(
-          { _id: line.itemId, stock: { $gte: line.quantity } },
-          { $inc: { stock: -line.quantity } },
-          { returnDocument: 'after', session }
-        ).exec();
+        : line.variantLabel
+          ? await Product.findOneAndUpdate(
+            {
+              _id: line.itemId,
+              stock: { $gte: line.quantity },
+              sizeOptions: { $elemMatch: { label: line.variantLabel, stock: { $gte: line.quantity } } },
+            },
+            {
+              $inc: {
+                stock: -line.quantity,
+                'sizeOptions.$[variant].stock': -line.quantity,
+              },
+            },
+            {
+              returnDocument: 'after',
+              session,
+              arrayFilters: [{ 'variant.label': line.variantLabel }],
+            }
+          ).exec()
+          : await Product.findOneAndUpdate(
+            { _id: line.itemId, stock: { $gte: line.quantity } },
+            { $inc: { stock: -line.quantity } },
+            { returnDocument: 'after', session }
+          ).exec();
 
     if (!updated) {
       const exists =

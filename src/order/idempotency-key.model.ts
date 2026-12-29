@@ -112,10 +112,13 @@ export const createCheckoutRequestFingerprint = (
     .map((item) => ({
       itemId: item.itemId ?? item.productId ?? '',
       itemType: item.itemType,
+      variantLabel: item.variantLabel ?? '',
       quantity: Number(item.quantity),
     }))
     .sort((first, second) =>
-      `${first.itemType}:${first.itemId}`.localeCompare(`${second.itemType}:${second.itemId}`)
+      `${first.itemType}:${first.itemId}:${first.variantLabel}`.localeCompare(
+        `${second.itemType}:${second.itemId}:${second.variantLabel}`
+      )
     );
 
   const address = body.shippingAddress;

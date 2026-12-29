@@ -187,6 +187,17 @@ const stockField = z.number().int().min(0, 'Stock cannot be negative');
  */
 const volumeField = z.string().trim().max(100, 'Capacity / size cannot exceed 100 characters');
 
+const productVariantSchema = z.object({
+    label: z.string().trim().min(1, 'Colour name is required').max(80, 'Colour name cannot exceed 80 characters'),
+    volume: z.string().trim().max(100, 'Variant label cannot exceed 100 characters').optional(),
+    sku: z.string().trim().max(80, 'Variant SKU cannot exceed 80 characters').optional(),
+    price: z.number().min(0, 'Variant price cannot be negative'),
+    compareAtPrice: z.number().min(0, 'Variant original price cannot be negative').optional(),
+    stock: z.number().int().min(0, 'Variant stock cannot be negative'),
+    image: safeUrlSchema().optional(),
+    images: z.array(safeUrlSchema()).max(10, 'A variant can include at most 10 images').optional(),
+});
+
 const productFields = {
     title: titleField,
     /**
@@ -205,6 +216,8 @@ const productFields = {
     highlights: highlightField.optional(),
     price: z.number().min(0, 'Price cannot be negative'),
     salePrice: z.number().min(0, 'Sale price cannot be negative').optional(),
+    /** Colour variants: each carries its own selling price, original price and stock. */
+    sizeOptions: z.array(productVariantSchema).max(20, 'A product can have at most 20 colour variants').optional(),
     /** Free-form in the model; the admin UI narrows it to Sale/Best/New. */
     badge: z.string().optional(),
     images: z.array(safeUrlSchema()).optional(),
@@ -276,6 +289,7 @@ export const updateProductSchema = z.object({
     highlights: productFields.highlights,
     price: productFields.price.optional(),
     salePrice: productFields.salePrice,
+    sizeOptions: productFields.sizeOptions,
     badge: productFields.badge,
     images: productFields.images,
     media: productFields.media,

@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import mongoose from 'mongoose';
 import { Response } from 'express';
 import { Product } from '../product/product.model';
+import { selectProductVariant, type ProductVariantOption } from '../product/product-variants';
 import { Combo } from '../combo/combo.model';
 import { Order, IOrderDocument, OrderItemType } from './order.model';
 import { AuthenticatedRequest } from '../middleware/auth.middleware';
@@ -69,6 +70,7 @@ type ResolvedSourceDoc = {
   images?: string[];
   stock: number;
   category?: string;
+  sizeOptions?: ProductVariantOption[];
   availabilityMode?: string;
   preOrder?: ResolvedPreOrder;
 };
@@ -162,6 +164,7 @@ export const createOrder = async (req: AuthenticatedRequest, res: Response): Pro
     .map((item) => ({
       itemId: (item?.itemId ?? item?.productId)?.trim(),
       itemType: item?.itemType,
+      variantLabel: typeof item?.variantLabel === 'string' ? item.variantLabel.trim() || undefined : undefined,
       quantity: Number(item?.quantity),
     }))
     .filter((item) => item.itemId && Number.isInteger(item.quantity) && item.quantity > 0);
@@ -231,6 +234,8 @@ export const createOrder = async (req: AuthenticatedRequest, res: Response): Pro
         itemId: string;
         sourceId: mongoose.Types.ObjectId;
         title: string;
+        variantLabel?: string;
+        variantSku?: string;
         price: number;
         thumbnail: string;
         quantity: number;
@@ -263,7 +268,7 @@ export const createOrder = async (req: AuthenticatedRequest, res: Response): Pro
           item.itemType === 'product'
             ? await Product.findById(item.itemId)
               .session(session)
-              .select('_id title price salePrice images stock category availabilityMode preOrder')
+              .select('_id title price salePrice images stock category sizeOptions availabilityMode preOrder')
               .exec()
             : null;
 
@@ -276,6 +281,7 @@ export const createOrder = async (req: AuthenticatedRequest, res: Response): Pro
             images: fetchedProductDoc.images,
             stock: fetchedProductDoc.stock,
             category: fetchedProductDoc.category,
+            sizeOptions: fetchedProductDoc.sizeOptions,
             availabilityMode: fetchedProductDoc.availabilityMode,
             preOrder: fetchedProductDoc.preOrder,
           }
@@ -296,6 +302,19 @@ export const createOrder = async (req: AuthenticatedRequest, res: Response): Pro
             `${item.itemType === 'combo' ? 'Combo' : 'Product'} not found: ${item.itemId}`
           );
         }
+
+        const selectedVariant = item.itemType === 'product'
+          ? selectProductVariant(sourceDoc, item.variantLabel)
+          : { variant: undefined, notFound: false };
+        if (selectedVariant.notFound) {
+          throw createHttpError(
+            409,
+            `The selected colour for ${sourceDoc.title ?? item.itemId} is no longer available`,
+            'VARIANT_NOT_FOUND'
+          );
+        }
+        const variant = selectedVariant.variant;
+        const effectiveStock = variant ? variant.stock : sourceDoc.stock;
 
         const isPreOrderProduct =
           item.itemType === 'product' && sourceDoc.availabilityMode === 'pre_order';
@@ -323,27 +342,37 @@ export const createOrder = async (req: AuthenticatedRequest, res: Response): Pro
               'PRE_ORDER_FULL'
             );
           }
-        } else if (sourceDoc.stock < item.quantity) {
+        } else if (effectiveStock < item.quantity) {
           throw createHttpError(
             409,
-            `Insufficient stock for ${sourceDoc.title ?? item.itemId}`
+            variant
+              ? `Insufficient stock for ${sourceDoc.title ?? item.itemId} (${variant.label})`
+              : `Insufficient stock for ${sourceDoc.title ?? item.itemId}`
           );
         }
 
-        const sellingPrice =
-          item.itemType === 'product' && sourceDoc.salePrice != null
+        const sellingPrice = variant
+          ? variant.price
+          : item.itemType === 'product' && sourceDoc.salePrice != null
             ? sourceDoc.salePrice
             : sourceDoc.price;
+        const originalPrice = variant
+          ? variant.compareAtPrice && variant.compareAtPrice > variant.price
+            ? variant.compareAtPrice
+            : variant.price
+          : sourceDoc.price;
 
         resolvedItems.push({
           itemType: item.itemType,
           itemId: item.itemId as string,
           sourceId: sourceDoc._id,
           title: sourceDoc.title ?? (item.itemId as string),
+          variantLabel: variant?.label,
+          variantSku: variant?.sku,
           price: sellingPrice,
-          thumbnail: sourceDoc.images?.[0] ?? '',
+          thumbnail: variant?.image ?? variant?.images?.[0] ?? sourceDoc.images?.[0] ?? '',
           quantity: item.quantity,
-          originalPrice: sourceDoc.price,
+          originalPrice,
           category: sourceDoc.category,
           fulfillmentType: isPreOrderProduct ? 'pre_order' : 'regular',
           preOrderSnapshot: isPreOrderProduct
@@ -480,11 +509,30 @@ export const createOrder = async (req: AuthenticatedRequest, res: Response): Pro
               { $inc: { stock: -item.quantity } },
               { returnDocument: 'after', session }
             ).exec()
-            : await Product.findOneAndUpdate(
-              { _id: item.sourceId, stock: { $gte: item.quantity } },
-              { $inc: { stock: -item.quantity } },
-              { returnDocument: 'after', session }
-            ).exec();
+            : item.variantLabel
+              ? await Product.findOneAndUpdate(
+                {
+                  _id: item.sourceId,
+                  stock: { $gte: item.quantity },
+                  sizeOptions: { $elemMatch: { label: item.variantLabel, stock: { $gte: item.quantity } } },
+                },
+                {
+                  $inc: {
+                    stock: -item.quantity,
+                    'sizeOptions.$[variant].stock': -item.quantity,
+                  },
+                },
+                {
+                  returnDocument: 'after',
+                  session,
+                  arrayFilters: [{ 'variant.label': item.variantLabel }],
+                }
+              ).exec()
+              : await Product.findOneAndUpdate(
+                { _id: item.sourceId, stock: { $gte: item.quantity } },
+                { $inc: { stock: -item.quantity } },
+                { returnDocument: 'after', session }
+              ).exec();
 
         if (!updated) {
           throw createHttpError(409, 'One or more items are out of stock');
@@ -523,6 +571,8 @@ export const createOrder = async (req: AuthenticatedRequest, res: Response): Pro
               product: item.itemType === 'product' ? item.sourceId : undefined,
               combo: item.itemType === 'combo' ? item.sourceId : undefined,
               title: item.title,
+              variantLabel: item.variantLabel,
+              variantSku: item.variantSku,
               quantity: item.quantity,
               price: item.price,
               thumbnail: item.thumbnail,

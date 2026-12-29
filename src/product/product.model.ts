@@ -4,6 +4,7 @@ import { slugify } from '../utils/slugify';
 import { MediaAssetSchema } from '../media/media.schema';
 import type { MediaAsset } from '../media/media.types';
 import { MAX_KEY_INGREDIENTS, MAX_PRODUCT_HIGHLIGHTS } from './product.schemas';
+import type { ProductVariantOption } from './product-variants';
 
 const integerStockValidator = {
   validator: Number.isInteger,
@@ -35,6 +36,8 @@ export interface IProduct {
   }>;
   price: number;
   salePrice?: number;
+  /** Optional colour variants with independent selling price, original price and stock. */
+  sizeOptions?: ProductVariantOption[];
   badge?: 'Sale' | 'Best' | 'New';
   images: string[];
   hoverImage?: string;
@@ -203,6 +206,31 @@ const ProductSchema = new Schema<IProductDocument>(
         },
         message: 'Sale price must be less than the original price',
       },
+    },
+
+    sizeOptions: {
+      type: [
+        new Schema(
+          {
+            label: { type: String, required: true, trim: true, maxlength: 80 },
+            volume: { type: String, trim: true, default: '' },
+            sku: { type: String, trim: true },
+            price: { type: Number, required: true, min: 0 },
+            compareAtPrice: { type: Number, min: 0 },
+            stock: {
+              type: Number,
+              required: true,
+              default: 0,
+              min: 0,
+              validate: integerStockValidator,
+            },
+            image: { type: String, trim: true },
+            images: { type: [String], default: undefined },
+          },
+          { _id: false }
+        ),
+      ],
+      default: undefined,
     },
 
     badge: {

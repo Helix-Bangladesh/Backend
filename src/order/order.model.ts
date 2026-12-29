@@ -16,6 +16,9 @@ export interface IOrderItem {
   product?: mongoose.Types.ObjectId;
   combo?: mongoose.Types.ObjectId;
   title: string;
+  /** Selected colour/variant label, frozen with the order for display and stock restoration. */
+  variantLabel?: string;
+  variantSku?: string;
   quantity: number;
   price: number;
   thumbnail: string;
@@ -130,6 +133,16 @@ const OrderItemSchema = new Schema<IOrderItem>(
       type: String,
       required: true,
       trim: true,
+    },
+    variantLabel: {
+      type: String,
+      trim: true,
+      default: undefined,
+    },
+    variantSku: {
+      type: String,
+      trim: true,
+      default: undefined,
     },
     quantity: {
       type: Number,
