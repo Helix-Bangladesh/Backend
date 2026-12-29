@@ -443,21 +443,6 @@ export const applyManualInventoryOperation = async (
     const model = resolveItemModel(input.itemType);
     const isAdjustment = input.transactionType === 'MANUAL_ADJUSTMENT';
 
-    if (input.itemType === 'product') {
-        const variantProduct = await Product.findById(itemObjectId)
-            .select('sizeOptions.label')
-            .lean()
-            .exec();
-        if (Array.isArray((variantProduct as { sizeOptions?: unknown[] } | null)?.sizeOptions) &&
-            ((variantProduct as { sizeOptions?: unknown[] }).sizeOptions?.length ?? 0) > 0) {
-            throw createInventoryTransactionError(
-                409,
-                'This product is stocked by colour variant. Adjust each colour from the product editor.',
-                'variant_stock_requires_option'
-            );
-        }
-    }
-
     if (isAdjustment && input.targetStock === undefined) {
         throw createInventoryTransactionError(
             400,
@@ -478,6 +463,21 @@ export const applyManualInventoryOperation = async (
     // Direction comes from the transaction type: stock-out, damaged and lost all
     // take a positive admin input but reduce stock.
     const direction = INVENTORY_TRANSACTION_META[input.transactionType].direction;
+
+    if (input.itemType === 'product') {
+        const variantProduct = await Product.findById(itemObjectId)
+            .select('sizeOptions.label')
+            .lean()
+            .exec();
+        if (Array.isArray((variantProduct as { sizeOptions?: unknown[] } | null)?.sizeOptions) &&
+            ((variantProduct as { sizeOptions?: unknown[] }).sizeOptions?.length ?? 0) > 0) {
+            throw createInventoryTransactionError(
+                409,
+                'This product is stocked by colour variant. Adjust each colour from the product editor.',
+                'variant_stock_requires_option'
+            );
+        }
+    }
 
     const session = await mongoose.startSession();
 
