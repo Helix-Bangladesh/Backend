@@ -2,7 +2,7 @@ import mongoose, { PipelineStage } from 'mongoose';
 import { Response } from 'express';
 import { OrderStatus } from '../enums/order-status.enum';
 import { UserModel } from '../auth/user.model';
-import { Order } from './order.model';
+import { Order, IOrderReturnRequest } from './order.model';
 import { Product } from '../product/product.model';
 import { Combo } from '../combo/combo.model';
 import { AuthenticatedRequest } from '../middleware/auth.middleware';
@@ -13,7 +13,7 @@ import {
 } from '../inventory/inventory-transaction.service';
 import { releaseCouponUsageForOrder } from '../promotion/promotion.service';
 import { recordActivity } from '../activity-log/activity-log.service';
-import { canTransitionOrderStatus } from './order-status-transitions';
+import { canTransitionOrderStatus, RETURN_LIFECYCLE_ORDER_STATUSES } from './order-status-transitions';
 
 type AdminOrderUser = {
   id: string;
@@ -94,8 +94,9 @@ type RawOrderRecord = {
   shippingFee?: number;
   totalAmount?: number;
   paymentMethod?: 'cash_on_delivery';
-  paymentStatus?: 'pending' | 'paid' | 'failed';
+  paymentStatus?: 'pending' | 'paid' | 'failed' | 'refunded';
   orderStatus?: OrderStatus;
+  returnRequest?: IOrderReturnRequest;
   createdAt?: string | Date;
   updatedAt?: string | Date;
   containsPreOrder?: boolean;
@@ -116,12 +117,13 @@ type AdminOrderSummary = {
   itemsCount: number;
   totalAmount: number;
   paymentMethod?: 'cash_on_delivery';
-  paymentStatus?: 'pending' | 'paid' | 'failed';
+  paymentStatus?: 'pending' | 'paid' | 'failed' | 'refunded';
   orderStatus: OrderStatus;
   status: OrderStatus;
   trackingStatus: OrderStatus;
   containsPreOrder?: boolean;
   expectedReadinessDate?: string | Date;
+  returnRequest?: IOrderReturnRequest;
 };
 
 type AdminOrderDetail = AdminOrderSummary & {
@@ -343,6 +345,7 @@ const formatOrder = (order: RawOrderRecord): AdminOrderSummary | AdminOrderDetai
     orderStatus: order.orderStatus ?? OrderStatus.PENDING,
     status: order.orderStatus ?? OrderStatus.PENDING,
     trackingStatus: order.orderStatus ?? OrderStatus.PENDING,
+    returnRequest: order.returnRequest,
     containsPreOrder:
       order.containsPreOrder ?? items.some((item) => item.fulfillmentType === 'pre_order'),
     expectedReadinessDate: order.expectedReadinessDate,
@@ -563,6 +566,13 @@ export const updateAdminOrderStatus = async (
         );
       }
 
+      if (currentStatus === OrderStatus.REFUNDED) {
+        throw createHttpError(
+          400,
+          'Refunded orders cannot be updated'
+        );
+      }
+
       // NOTE (P1.3, R7): two *concurrent* cancels are prevented by MongoDB's
       // write conflict on the order document below rather than by an explicit
       // predicate here — there is no atomic "cancel once" guard in this code. The
@@ -582,6 +592,19 @@ export const updateAdminOrderStatus = async (
           400,
           `Order status cannot change from ${currentStatus} to ${nextStatus}`,
           'INVALID_STATUS_TRANSITION'
+        );
+      }
+
+      const isReturnTransition =
+        RETURN_LIFECYCLE_ORDER_STATUSES.includes(nextStatus) ||
+        ((currentStatus === OrderStatus.RETURN_REQUESTED ||
+          currentStatus === OrderStatus.RETURN_APPROVED ||
+          currentStatus === OrderStatus.RETURNED) && nextStatus === OrderStatus.DELIVERED);
+      if (isReturnTransition) {
+        throw createHttpError(
+          400,
+          'Return and refund statuses are managed through the return action endpoint',
+          'RETURN_ACTION_REQUIRED'
         );
       }
 

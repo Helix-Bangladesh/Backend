@@ -2,10 +2,13 @@ import mongoose, { Schema, Document, Model } from 'mongoose';
 import { OrderStatus } from '../enums/order-status.enum';
 
 export type PaymentMethod = 'cash_on_delivery';
-export type PaymentStatus = 'pending' | 'paid' | 'failed';
+export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'refunded';
 export type DeliveryZone = 'inside_dhaka' | 'dhaka_suburban' | 'outside_dhaka';
 export type OrderItemType = 'product' | 'combo';
 export type FulfillmentType = 'regular' | 'pre_order';
+export type ReturnResolution = 'refund' | 'replacement';
+export type ReturnRequestStatus = 'requested' | 'approved' | 'rejected' | 'received' | 'completed';
+export type ReturnRequestSource = 'customer' | 'guest' | 'admin';
 
 export interface IOrderItem {
   itemType: OrderItemType;
@@ -33,6 +36,26 @@ export interface IShippingAddress {
   area: string;
   address: string;
   landmark?: string;
+}
+
+export interface IOrderReturnRequest {
+  reason: string;
+  details?: string;
+  resolution: ReturnResolution;
+  status: ReturnRequestStatus;
+  source: ReturnRequestSource;
+  requestedAt: Date;
+  requestedBy?: mongoose.Types.ObjectId;
+  reviewedAt?: Date;
+  reviewedBy?: mongoose.Types.ObjectId;
+  reviewNote?: string;
+  receivedAt?: Date;
+  restockedAt?: Date;
+  stockRestoredLines?: number;
+  completedAt?: Date;
+  refundAmount?: number;
+  refundReference?: string;
+  replacementTrackingNumber?: string;
 }
 
 export interface IOrderShippingSnapshot {
@@ -73,6 +96,7 @@ export interface IOrder {
   containsPreOrder?: boolean;
   expectedReadinessDate?: Date;
   preOrderReservationsReleased?: boolean;
+  returnRequest?: IOrderReturnRequest;
 }
 
 export interface IOrderDocument extends IOrder, Document {
@@ -189,6 +213,34 @@ const ShippingAddressSchema = new Schema<IShippingAddress>(
       trim: true,
       default: undefined,
     },
+  },
+  { _id: false }
+);
+
+const OrderReturnRequestSchema = new Schema<IOrderReturnRequest>(
+  {
+    reason: { type: String, required: true, trim: true, maxlength: 500 },
+    details: { type: String, trim: true, maxlength: 1000, default: undefined },
+    resolution: { type: String, enum: ['refund', 'replacement'], required: true },
+    status: {
+      type: String,
+      enum: ['requested', 'approved', 'rejected', 'received', 'completed'],
+      required: true,
+      default: 'requested',
+    },
+    source: { type: String, enum: ['customer', 'guest', 'admin'], required: true },
+    requestedAt: { type: Date, required: true },
+    requestedBy: { type: Schema.Types.ObjectId, ref: 'User', default: undefined },
+    reviewedAt: { type: Date, default: undefined },
+    reviewedBy: { type: Schema.Types.ObjectId, ref: 'User', default: undefined },
+    reviewNote: { type: String, trim: true, maxlength: 1000, default: undefined },
+    receivedAt: { type: Date, default: undefined },
+    restockedAt: { type: Date, default: undefined },
+    stockRestoredLines: { type: Number, min: 0, default: undefined },
+    completedAt: { type: Date, default: undefined },
+    refundAmount: { type: Number, min: 0, default: undefined },
+    refundReference: { type: String, trim: true, maxlength: 120, default: undefined },
+    replacementTrackingNumber: { type: String, trim: true, maxlength: 120, default: undefined },
   },
   { _id: false }
 );
@@ -336,7 +388,7 @@ const OrderSchema = new Schema<IOrderDocument>(
     },
     paymentStatus: {
       type: String,
-      enum: ['pending', 'paid', 'failed'],
+      enum: ['pending', 'paid', 'failed', 'refunded'],
       default: 'pending',
     },
     orderStatus: {
@@ -357,6 +409,10 @@ const OrderSchema = new Schema<IOrderDocument>(
     preOrderReservationsReleased: {
       type: Boolean,
       default: false,
+    },
+    returnRequest: {
+      type: OrderReturnRequestSchema,
+      default: undefined,
     },
   },
   {

@@ -60,6 +60,16 @@ export const INVENTORY_TRANSACTION_META: Record<
         defaultReason: 'Order cancelled',
         direction: 'increase',
     },
+    RETURN_RESTORATION: {
+        label: 'Return Restoration',
+        defaultReason: 'Returned item restocked',
+        direction: 'increase',
+    },
+    REPLACEMENT_DEDUCTION: {
+        label: 'Replacement Deduction',
+        defaultReason: 'Replacement item dispatched',
+        direction: 'decrease',
+    },
     MANUAL_ADJUSTMENT: {
         label: 'Manual Adjustment',
         defaultReason: 'Manual stock correction',
@@ -656,6 +666,90 @@ export const recordCancellationRestorations = async (
             transactionType: 'CANCELLATION_RESTORATION',
             quantityChange: line.quantity,
             previousQuantity: newQuantity - line.quantity,
+            newQuantity,
+            referenceType: 'order',
+            referenceId: orderId,
+            performedBy: actorId,
+            performedByRole: actorRole,
+            session,
+        });
+    }
+};
+
+/** Ledgers stock restored when a returned parcel is physically received. */
+export const recordReturnRestorations = async (
+    orderId: string,
+    actorId: string,
+    actorRole: InventoryActorRole,
+    lines: OrderItemStockLine[],
+    session: mongoose.ClientSession
+): Promise<void> => {
+    for (const line of lines) {
+        const itemObjectId = toInventoryObjectId(line.itemId, 'itemId');
+        const item = await resolveItemModel(line.itemType)
+            .findById(itemObjectId)
+            .select('stock')
+            .session(session)
+            .exec();
+
+        if (!item) {
+            throw createInventoryTransactionError(
+                404,
+                `${inventoryItemLabel(line.itemType)} not found while restoring returned inventory`,
+                'inventory_item_not_found'
+            );
+        }
+
+        const newQuantity = readNumber((item as unknown as { stock: number }).stock);
+
+        await recordInventoryTransaction({
+            itemId: itemObjectId,
+            itemType: line.itemType,
+            transactionType: 'RETURN_RESTORATION',
+            quantityChange: line.quantity,
+            previousQuantity: newQuantity - line.quantity,
+            newQuantity,
+            referenceType: 'order',
+            referenceId: orderId,
+            performedBy: actorId,
+            performedByRole: actorRole,
+            session,
+        });
+    }
+};
+
+/** Ledgers a replacement unit sent out after the original item was returned. */
+export const recordReplacementDeductions = async (
+    orderId: string,
+    actorId: string,
+    actorRole: InventoryActorRole,
+    lines: OrderItemStockLine[],
+    session: mongoose.ClientSession
+): Promise<void> => {
+    for (const line of lines) {
+        const itemObjectId = toInventoryObjectId(line.itemId, 'itemId');
+        const item = await resolveItemModel(line.itemType)
+            .findById(itemObjectId)
+            .select('stock')
+            .session(session)
+            .exec();
+
+        if (!item) {
+            throw createInventoryTransactionError(
+                404,
+                `${inventoryItemLabel(line.itemType)} not found while dispatching a replacement`,
+                'inventory_item_not_found'
+            );
+        }
+
+        const newQuantity = readNumber((item as unknown as { stock: number }).stock);
+
+        await recordInventoryTransaction({
+            itemId: itemObjectId,
+            itemType: line.itemType,
+            transactionType: 'REPLACEMENT_DEDUCTION',
+            quantityChange: -line.quantity,
+            previousQuantity: newQuantity + line.quantity,
             newQuantity,
             referenceType: 'order',
             referenceId: orderId,

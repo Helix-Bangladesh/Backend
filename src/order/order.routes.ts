@@ -3,7 +3,13 @@ import { protect } from '../middleware/auth.middleware';
 import { validate } from '../middleware/validate.middleware';
 import { requireTurnstile } from '../turnstile/turnstile.middleware';
 import { objectIdParam } from '../utils/validation';
-import { createGuestOrderSchema, createOrderSchema, trackOrderSchema } from './order.schemas';
+import {
+  createGuestOrderSchema,
+  createOrderSchema,
+  guestReturnRequestSchema,
+  returnRequestSchema,
+  trackOrderSchema,
+} from './order.schemas';
 import {
   createGuestOrder,
   createOrder,
@@ -11,6 +17,10 @@ import {
   getOrderById,
   trackOrderByPhone,
 } from './order.controller';
+import {
+  requestGuestOrderReturn,
+  requestMyOrderReturn,
+} from './order-return.controller';
 import { guestOrderLimiter, orderLookupLimiter } from '../middleware/rateLimiter.middleware';
 
 const router = Router();
@@ -41,6 +51,21 @@ router.post(
   validate({ body: trackOrderSchema }),
   requireTurnstile,
   trackOrderByPhone as RequestHandler
+);
+// Customer return requests. Guests prove ownership with order number + phone.
+router.post(
+  '/return-request',
+  orderLookupLimiter,
+  validate({ body: guestReturnRequestSchema }),
+  requireTurnstile,
+  requestGuestOrderReturn as RequestHandler
+);
+router.post(
+  '/:id/return-request',
+  protect as RequestHandler,
+  validate({ params: objectIdParam('id'), body: returnRequestSchema, message: 'Invalid return request' }),
+  requireTurnstile,
+  requestMyOrderReturn as RequestHandler
 );
 router.get('/', protect as RequestHandler, getMyOrders as RequestHandler);
 // The handler refuses a malformed id with 'Invalid order ID'; the param schema

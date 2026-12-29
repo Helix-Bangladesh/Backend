@@ -22,7 +22,7 @@ type CustomerOrderSummary = {
   orderNumber: string;
   createdAt: Date | string;
   totalAmount: number;
-  paymentStatus: 'pending' | 'paid' | 'failed';
+  paymentStatus: 'pending' | 'paid' | 'failed' | 'refunded';
   orderStatus: OrderStatus;
 };
 
@@ -38,13 +38,13 @@ const escapeRegex = (value: string): string =>
   value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const isRevenueEligibleOrder = (orderStatus: OrderStatus, paymentStatus: string): boolean =>
-  orderStatus === OrderStatus.DELIVERED || paymentStatus === 'paid';
+  paymentStatus !== 'refunded' && (orderStatus === OrderStatus.DELIVERED || paymentStatus === 'paid');
 
 const summarizeOrders = (orders: Array<{
   _id: mongoose.Types.ObjectId;
   orderNumber: string;
   totalAmount: number;
-  paymentStatus: 'pending' | 'paid' | 'failed';
+  paymentStatus: 'pending' | 'paid' | 'failed' | 'refunded';
   orderStatus: OrderStatus;
   createdAt: Date;
 }>) => {
@@ -118,9 +118,14 @@ export const getAdminCustomers = async (
               $sum: {
                 $cond: [
                   {
-                    $or: [
-                      { $eq: ['$orderStatus', OrderStatus.DELIVERED] },
-                      { $eq: ['$paymentStatus', 'paid'] },
+                    $and: [
+                      { $ne: ['$paymentStatus', 'refunded'] },
+                      {
+                        $or: [
+                          { $eq: ['$orderStatus', OrderStatus.DELIVERED] },
+                          { $eq: ['$paymentStatus', 'paid'] },
+                        ],
+                      },
                     ],
                   },
                   '$totalAmount',

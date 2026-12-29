@@ -29,7 +29,7 @@ type DashboardRecentOrder = {
   customer: DashboardOrderCustomer;
   createdAt?: string | Date;
   totalAmount: number;
-  paymentStatus: 'pending' | 'paid' | 'failed';
+  paymentStatus: 'pending' | 'paid' | 'failed' | 'refunded';
   orderStatus: OrderStatus;
 };
 
@@ -65,7 +65,7 @@ type RecentOrderRow = {
   orderNumber?: string;
   createdAt?: Date;
   totalAmount?: number;
-  paymentStatus?: 'pending' | 'paid' | 'failed';
+  paymentStatus?: 'pending' | 'paid' | 'failed' | 'refunded';
   orderStatus?: OrderStatus;
   customerName?: string;
   customerPhone?: string;
@@ -136,6 +136,7 @@ export const getAdminDashboardSummary = async (
       Order.aggregate<{ completedRevenue?: number }>([
         {
           $match: {
+            paymentStatus: { $ne: 'refunded' },
             $or: [{ orderStatus: OrderStatus.DELIVERED }, { paymentStatus: 'paid' }],
           },
         },

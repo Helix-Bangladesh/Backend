@@ -1,43 +1,35 @@
 import { OrderStatus } from '../enums/order-status.enum';
 
 /**
- * Allowed order-status transitions (P1.3, R4).
+ * Allowed order-status transitions.
  *
- * ## Why this exists
- *
- * `updateAdminOrderStatus` validated only that the submitted value was *a*
- * status (`admin-order.controller.ts:536` → `isValidOrderStatus`), never that
- * it was a legal *next* status. So `DELIVERED → CANCELLED` was accepted, and
- * that branch restores stock — inflating inventory for goods the customer had
- * already received. `PENDING → DELIVERED` and `DELIVERED → SHIPPED` were
- * equally reachable. The admin UI presumably only offers sensible actions, which
- * is exactly the "the UI is the control" gap: the API accepted states the UI
- * would not have produced.
- *
- * ## Rules
- *
- * ```
- *   pending    -> processing | cancelled
- *   processing -> shipped    | cancelled
+ * Fulfilment:
+ *   pending    -> confirmed | cancelled
+ *   confirmed  -> processing | cancelled
+ *   processing -> shipped | cancelled
  *   shipped    -> delivered
- *   delivered  -> (terminal)
- *   cancelled  -> (terminal)
- * ```
  *
- * Note the enum member is **`PROCESSING`**, not `CONFIRMED` — that name does not
- * exist in `src/enums/order-status.enum.ts`, and inventing it here would have
- * produced a matrix that silently never matched.
+ * Returns and refunds (driven by the return endpoints, not the generic status PATCH):
+ *   delivered       -> return_requested
+ *   return_requested -> return_approved | returned | delivered
+ *   return_approved -> returned | delivered
+ *   returned        -> refunded | delivered (replacement completed)
+ *   refunded, cancelled -> terminal
  *
- * Returns and refunds are deliberately out of scope: a delivered order that comes
- * back needs its own `RETURNED` state and its own stock policy, not a reuse of
- * `CANCELLED` (which would make "we shipped it, then it came back" and "we never
- * shipped it" indistinguishable in the ledger).
+ * `return_requested` and `return_approved` cover customer requests and admin
+ * approval. `returned` means the parcel is physically back and stock has been
+ * restored. `refunded` is terminal; a replacement completes back at `delivered`.
  */
 const ALLOWED_TRANSITIONS: Readonly<Record<OrderStatus, readonly OrderStatus[]>> = {
-  [OrderStatus.PENDING]: [OrderStatus.PROCESSING, OrderStatus.CANCELLED],
+  [OrderStatus.PENDING]: [OrderStatus.CONFIRMED, OrderStatus.CANCELLED],
+  [OrderStatus.CONFIRMED]: [OrderStatus.PROCESSING, OrderStatus.CANCELLED],
   [OrderStatus.PROCESSING]: [OrderStatus.SHIPPED, OrderStatus.CANCELLED],
   [OrderStatus.SHIPPED]: [OrderStatus.DELIVERED],
-  [OrderStatus.DELIVERED]: [],
+  [OrderStatus.DELIVERED]: [OrderStatus.RETURN_REQUESTED],
+  [OrderStatus.RETURN_REQUESTED]: [OrderStatus.RETURN_APPROVED, OrderStatus.RETURNED, OrderStatus.DELIVERED],
+  [OrderStatus.RETURN_APPROVED]: [OrderStatus.RETURNED, OrderStatus.DELIVERED],
+  [OrderStatus.RETURNED]: [OrderStatus.REFUNDED, OrderStatus.DELIVERED],
+  [OrderStatus.REFUNDED]: [],
   [OrderStatus.CANCELLED]: [],
 };
 
@@ -57,8 +49,16 @@ export const allowedNextOrderStatuses = (from: OrderStatus): readonly OrderStatu
 
 /** Statuses with no outgoing transition. Kept explicit so a new enum member fails loudly. */
 export const TERMINAL_ORDER_STATUSES: readonly OrderStatus[] = [
-  OrderStatus.DELIVERED,
+  OrderStatus.REFUNDED,
   OrderStatus.CANCELLED,
+];
+
+/** Statuses that are driven by the dedicated return/refund endpoints. */
+export const RETURN_LIFECYCLE_ORDER_STATUSES: readonly OrderStatus[] = [
+  OrderStatus.RETURN_REQUESTED,
+  OrderStatus.RETURN_APPROVED,
+  OrderStatus.RETURNED,
+  OrderStatus.REFUNDED,
 ];
 
 /** Every status that appears in the matrix, for exhaustiveness checks in tests. */

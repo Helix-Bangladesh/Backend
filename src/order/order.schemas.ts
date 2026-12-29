@@ -89,3 +89,28 @@ export const trackOrderSchema = z.object({
 });
 
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
+
+
+export const returnRequestSchema = z.object({
+    reason: z.string().trim().min(3, 'Please describe the reason for the return').max(500),
+    details: z.string().trim().max(1000).optional(),
+    resolution: z.enum(['refund', 'replacement']).default('refund'),
+});
+
+export const guestReturnRequestSchema = returnRequestSchema.extend({
+    orderNumber: z.string().trim().min(6).max(40),
+    phone: z.string().trim().min(6).max(20),
+});
+
+export const adminReturnActionSchema = z.object({
+    action: z.enum(['approve', 'reject', 'receive', 'refund', 'replace']),
+    resolution: z.enum(['refund', 'replacement']).optional(),
+    note: z.string().trim().max(1000).optional(),
+    refundAmount: z.coerce.number().min(0).optional(),
+    refundReference: z.string().trim().max(120).optional(),
+    replacementTrackingNumber: z.string().trim().max(120).optional(),
+});
+
+export type ReturnRequestInput = z.infer<typeof returnRequestSchema>;
+export type GuestReturnRequestInput = z.infer<typeof guestReturnRequestSchema>;
+export type AdminReturnActionInput = z.infer<typeof adminReturnActionSchema>;

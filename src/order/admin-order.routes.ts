@@ -7,6 +7,7 @@ import {
   getAdminOrders,
   updateAdminOrderStatus,
 } from './admin-order.controller';
+import { updateAdminOrderReturn } from './order-return.controller';
 
 const router = Router();
 
@@ -27,6 +28,11 @@ router.patch(
   '/:id/status',
   validate({ params: objectIdParam('id'), message: 'Invalid order ID' }),
   updateAdminOrderStatus as RequestHandler
+);
+router.patch(
+  '/:id/return',
+  validate({ params: objectIdParam('id'), message: 'Invalid order ID' }),
+  updateAdminOrderReturn as RequestHandler
 );
 
 export default router;

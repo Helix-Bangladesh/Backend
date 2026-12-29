@@ -223,47 +223,71 @@ const main = async (): Promise<void> => {
   );
 
   check(
-    'the enum has the five expected members (no CONFIRMED — it is PROCESSING)',
-    allStatuses.length === 5 && !allStatuses.includes('confirmed' as OrderStatus),
+    'the enum includes confirmed and the full return/refund lifecycle',
+    allStatuses.length === 10 &&
+      ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'return_requested', 'return_approved', 'returned', 'refunded', 'cancelled'].every(
+        (status) => allStatuses.includes(status as OrderStatus)
+      ),
     allStatuses.join(', ')
   );
   check(
-    'exactly five transitions are allowed',
-    allowedPairs.length === 5,
+    'exactly fifteen transitions are allowed',
+    allowedPairs.length === 15,
+    allowedPairs.join(', ')
+  );
+  const documentedPairs = [
+    'pending->confirmed',
+    'pending->cancelled',
+    'confirmed->processing',
+    'confirmed->cancelled',
+    'processing->shipped',
+    'processing->cancelled',
+    'shipped->delivered',
+    'delivered->return_requested',
+    'return_requested->return_approved',
+    'return_requested->returned',
+    'return_requested->delivered',
+    'return_approved->returned',
+    'return_approved->delivered',
+    'returned->refunded',
+    'returned->delivered',
+  ];
+  check(
+    'the allowed set is exactly the documented progression and return lifecycle',
+    documentedPairs.every((pair) => allowedPairs.includes(pair)),
     allowedPairs.join(', ')
   );
   check(
-    'the allowed set is exactly the documented progression',
-    ['pending->processing', 'pending->cancelled', 'processing->shipped', 'processing->cancelled', 'shipped->delivered'].every(
-      (pair) => allowedPairs.includes(pair)
-    ),
-    allowedPairs.join(', ')
-  );
-  check(
-    'NC: DELIVERED -> CANCELLED is refused (this is the hole R4 closes)',
+    'NC: DELIVERED -> CANCELLED is still refused (returns use their own lifecycle)',
     !canTransitionOrderStatus(OrderStatus.DELIVERED, OrderStatus.CANCELLED)
   );
   check(
-    'a delivered order is terminal',
-    allowedNextOrderStatuses(OrderStatus.DELIVERED).length === 0
+    'a delivered order can only enter the return lifecycle',
+    allowedNextOrderStatuses(OrderStatus.DELIVERED).length === 1 &&
+      allowedNextOrderStatuses(OrderStatus.DELIVERED).includes(OrderStatus.RETURN_REQUESTED)
   );
   check(
-    'a cancelled order is terminal',
-    allowedNextOrderStatuses(OrderStatus.CANCELLED).length === 0
+    'cancelled and refunded orders are terminal',
+    allowedNextOrderStatuses(OrderStatus.CANCELLED).length === 0 &&
+      allowedNextOrderStatuses(OrderStatus.REFUNDED).length === 0
   );
   check(
     'no status can transition to itself (the no-op is handled separately)',
     allStatuses.every((status) => !canTransitionOrderStatus(status, status))
   );
   check(
-    'no backwards transition exists',
+    'no backwards fulfilment or return transition exists',
     !canTransitionOrderStatus(OrderStatus.SHIPPED, OrderStatus.PENDING) &&
       !canTransitionOrderStatus(OrderStatus.DELIVERED, OrderStatus.SHIPPED) &&
-      !canTransitionOrderStatus(OrderStatus.PROCESSING, OrderStatus.PENDING)
+      !canTransitionOrderStatus(OrderStatus.PROCESSING, OrderStatus.PENDING) &&
+      !canTransitionOrderStatus(OrderStatus.RETURNED, OrderStatus.RETURN_APPROVED) &&
+      !canTransitionOrderStatus(OrderStatus.REFUNDED, OrderStatus.RETURNED)
   );
   check(
     'the terminal list matches the matrix',
     TERMINAL_ORDER_STATUSES.length === 2 &&
+      TERMINAL_ORDER_STATUSES.includes(OrderStatus.REFUNDED) &&
+      TERMINAL_ORDER_STATUSES.includes(OrderStatus.CANCELLED) &&
       TERMINAL_ORDER_STATUSES.every((status) => allowedNextOrderStatuses(status).length === 0)
   );
 

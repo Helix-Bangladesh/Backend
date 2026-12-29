@@ -43,7 +43,8 @@
     "verify:flash-sale": "tsx tests/verify-flash-sale.ts",
     "backfill:product-specs": "tsx src/scripts/backfill-product-specs.ts",
     "verify:password-reset": "tsx tests/verify-password-reset.ts",
-    "verify:admin-auth": "tsx tests/verify-admin-auth.ts"
+    "verify:admin-auth": "tsx tests/verify-admin-auth.ts",
+    "verify:order-returns": "tsx tests/verify-order-returns.ts"
   },
   "dependencies": {
     "@imagekit/nodejs": "^7.12.1",
