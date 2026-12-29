@@ -5,7 +5,7 @@
  *
  * ## The hole this closes
  *
- * Eight fields across five schemas accept a string an admin types and a client
+ * Twelve fields across five schemas accept a string an admin types and a client
  * later binds to an `href` or an `<img src>`. The only constraint on all of them
  * was "is a string", so a stored `javascript:…` became script execution on the
  * storefront with nothing in between — the storefront wrote both the campaign CTA
@@ -48,7 +48,7 @@ const ANNOUNCEMENT_SCHEMAS_FILE = join(SRC_DIR, 'announcement', 'announcement.sc
 
 /** One guarded field per entry, with the count of guard call-sites expected in that file. */
 const SCHEMA_FILE_EXPECTATIONS: { label: string; file: string; guarded: number }[] = [
-    { label: 'product.schemas.ts', file: join(SRC_DIR, 'product', 'product.schemas.ts'), guarded: 4 },
+    { label: 'product.schemas.ts', file: join(SRC_DIR, 'product', 'product.schemas.ts'), guarded: 6 },
     { label: 'combo.schemas.ts', file: join(SRC_DIR, 'combo', 'combo.schemas.ts'), guarded: 2 },
     {
         label: 'promotion.schemas.ts',
@@ -250,6 +250,8 @@ const main = (): void => {
     const guardedFields: { label: string; field: ParseableField }[] = [
         { label: 'product.images[]', field: asField(createProductSchema.shape.images.unwrap().element) },
         { label: 'product.hoverImage', field: asField(createProductSchema.shape.hoverImage.unwrap()) },
+        { label: 'product.sizeOptions[].image', field: asField(createProductSchema.shape.sizeOptions.unwrap().element.shape.image.unwrap()) },
+        { label: 'product.sizeOptions[].images[]', field: asField(createProductSchema.shape.sizeOptions.unwrap().element.shape.images.unwrap().element) },
         { label: 'product.highlights[].mobileImage', field: asField(createProductSchema.shape.highlights.unwrap().element.shape.mobileImage) },
         { label: 'product.highlights[].desktopImage', field: asField(createProductSchema.shape.highlights.unwrap().element.shape.desktopImage) },
         { label: 'combo.images[]', field: asField(createComboSchema.shape.images.unwrap().element) },
@@ -270,8 +272,8 @@ const main = (): void => {
     ];
 
     check(
-        'all ten guarded fields are reachable in the real schemas',
-        guardedFields.length === 10,
+        'all twelve guarded fields are reachable in the real schemas',
+        guardedFields.length === 12,
         `found ${guardedFields.length}`
     );
 
@@ -331,6 +333,47 @@ const main = (): void => {
     check(
         'and the issue is blamed on hoverImage',
         messageFor(productHover, ['hoverImage']) === SAFE_URL_MESSAGE
+    );
+
+    const productVariantImage = createProductSchema.safeParse({
+        ...productPayload,
+        sizeOptions: [{ label: 'Black', price: 1200, stock: 5, image: JAVASCRIPT_URL }],
+    });
+    check('product variant with a javascript: image is refused', !productVariantImage.success);
+    check(
+        'and the issue is blamed on the variant image',
+        messageFor(productVariantImage, ['sizeOptions', 0, 'image']) === SAFE_URL_MESSAGE
+    );
+
+    const productVariantImages = createProductSchema.safeParse({
+        ...productPayload,
+        sizeOptions: [{
+            label: 'Black',
+            price: 1200,
+            stock: 5,
+            images: ['https://ik.imagekit.io/toocki/a.webp', JAVASCRIPT_URL],
+        }],
+    });
+    check('product variant with a javascript: gallery image is refused', !productVariantImages.success);
+    check(
+        'and the issue is blamed on the variant gallery image',
+        messageFor(productVariantImages, ['sizeOptions', 0, 'images', 1]) === SAFE_URL_MESSAGE
+    );
+
+    const productVariantImagesOk = createProductSchema.safeParse({
+        ...productPayload,
+        sizeOptions: [{
+            label: 'Black',
+            price: 1200,
+            stock: 5,
+            image: '/products/a-black.webp',
+            images: ['https://ik.imagekit.io/toocki/tr:w-800/a-black.webp'],
+        }],
+    });
+    check(
+        'variant image and gallery URL shapes stored by the catalogue parse',
+        productVariantImagesOk.success,
+        describe(productVariantImagesOk)
     );
 
     const productStorefrontShapes = createProductSchema.safeParse({
@@ -515,7 +558,7 @@ const main = (): void => {
             total + (readSource(file).match(/safeUrlSchema\(\)/g) ?? []).length,
         0
     );
-    check('ten guard call-sites across the five schema files', guardedTotal === 10, `found ${guardedTotal}`);
+    check('twelve guard call-sites across the five schema files', guardedTotal === 12, `found ${guardedTotal}`);
 
     const allSchemaSource = SCHEMA_FILE_EXPECTATIONS.map(({ file }) => readSource(file)).join('\n');
     check(
