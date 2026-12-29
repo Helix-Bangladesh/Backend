@@ -99,6 +99,33 @@ export type IssuedAdminChallenge = {
 
 export type ChallengeMeta = { requestIp?: string; userAgent?: string };
 
+/** SMTP transport errors carry diagnostic fields beyond `message`. */
+const describeSmtpFailure = (error: unknown): Record<string, unknown> => {
+  if (!(error instanceof Error)) {
+    return { name: 'UnknownError' };
+  }
+
+  const smtp = error as Error & {
+    code?: string;
+    errno?: string | number;
+    syscall?: string;
+    command?: string;
+    responseCode?: number;
+    response?: string;
+  };
+
+  return {
+    name: smtp.name,
+    message: smtp.message,
+    ...(smtp.code !== undefined ? { code: smtp.code } : {}),
+    ...(smtp.errno !== undefined ? { errno: smtp.errno } : {}),
+    ...(smtp.syscall !== undefined ? { syscall: smtp.syscall } : {}),
+    ...(smtp.command !== undefined ? { command: smtp.command } : {}),
+    ...(smtp.responseCode !== undefined ? { responseCode: smtp.responseCode } : {}),
+    ...(smtp.response !== undefined ? { response: smtp.response } : {}),
+  };
+};
+
 /**
  * Creates a challenge for an admin and emails the code.
  *
@@ -138,6 +165,7 @@ export const issueAdminChallenge = async (
   try {
     await sendAdminOtpEmail(destination, otp, Math.round(ttlMs / 60000));
   } catch (error) {
+    console.error('[adminOtp] SMTP delivery failed:', describeSmtpFailure(error));
     await AdminOtpModel.deleteOne({ _id: challenge._id }).catch(() => undefined);
     throw new AdminOtpDeliveryError('email_failed');
   }
