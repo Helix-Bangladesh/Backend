@@ -24,6 +24,7 @@
     "seed:admin": "tsx src/scripts/seed-admin.ts",
     "seed:local-products": "tsx src/scripts/seed-local-products.ts",
     "seed:brand-products": "tsx src/scripts/seed-brand-products.ts",
+    "import:sio": "tsx src/scripts/import-sio-products.ts",
     "seed:category-banners": "tsx src/scripts/seed-category-banners.ts",
     "seed:categories": "tsx src/scripts/seed-categories.ts",
     "migrate:brand-logos": "tsx src/scripts/migrate-brand-logos.ts",
