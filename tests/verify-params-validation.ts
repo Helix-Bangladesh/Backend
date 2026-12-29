@@ -133,8 +133,10 @@ const PARAM_ROUTES: readonly ParamRoute[] = [
 
     { file: 'order/admin-order.routes.ts', method: 'get', path: '/:id', param: 'id', message: 'Invalid order ID' },
     { file: 'order/admin-order.routes.ts', method: 'patch', path: '/:id/status', param: 'id', message: 'Invalid order ID' },
+    { file: 'order/admin-order.routes.ts', method: 'patch', path: '/:id/return', param: 'id', message: 'Invalid order ID' },
 
     { file: 'order/order.routes.ts', method: 'get', path: '/:id', param: 'id', message: 'Invalid order ID' },
+    { file: 'order/order.routes.ts', method: 'post', path: '/:id/return-request', param: 'id', message: 'Invalid order ID' },
 
     { file: 'pre-order/pre-order.routes.ts', method: 'patch', path: '/:id/status', param: 'id', message: 'Invalid pre-order ID' },
 

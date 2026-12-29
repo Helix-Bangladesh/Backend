@@ -63,7 +63,8 @@ router.post(
 router.post(
   '/:id/return-request',
   protect as RequestHandler,
-  validate({ params: objectIdParam('id'), body: returnRequestSchema, message: 'Invalid return request' }),
+  validate({ params: objectIdParam('id'), message: 'Invalid order ID' }),
+  validate({ body: returnRequestSchema, message: 'Invalid return request' }),
   requireTurnstile,
   requestMyOrderReturn as RequestHandler
 );
