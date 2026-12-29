@@ -123,6 +123,9 @@ const PARAM_ROUTES: readonly ParamRoute[] = [
     { file: 'brand/brand.routes.ts', method: 'patch', path: '/:id', param: 'id', message: 'Invalid brand ID' },
     { file: 'brand/brand.routes.ts', method: 'delete', path: '/:id', param: 'id', message: 'Invalid brand ID' },
 
+    { file: 'category/category.routes.ts', method: 'patch', path: '/:id', param: 'id', message: 'Invalid category ID' },
+    { file: 'category/category.routes.ts', method: 'delete', path: '/:id', param: 'id', message: 'Invalid category ID' },
+
     { file: 'customer/admin-customer.routes.ts', method: 'get', path: '/:id', param: 'id', message: 'Invalid customer ID' },
 
     { file: 'inventory/inventory.routes.ts', method: 'get', path: '/transactions/:id', param: 'id', message: 'A valid transactionId is required' },
@@ -132,6 +135,8 @@ const PARAM_ROUTES: readonly ParamRoute[] = [
     { file: 'order/admin-order.routes.ts', method: 'patch', path: '/:id/status', param: 'id', message: 'Invalid order ID' },
 
     { file: 'order/order.routes.ts', method: 'get', path: '/:id', param: 'id', message: 'Invalid order ID' },
+
+    { file: 'pre-order/pre-order.routes.ts', method: 'patch', path: '/:id/status', param: 'id', message: 'Invalid pre-order ID' },
 
     {
         file: 'product/product.routes.ts',
@@ -422,6 +427,7 @@ const main = async (): Promise<void> => {
         { wording: 'Invalid address ID', handlerFile: 'address/address.service.ts' },
         { wording: 'A valid activity id is required', handlerFile: 'activity-log/activity-log.service.ts' },
         { wording: 'Invalid article ID', handlerFile: 'blog/blog.controller.ts' },
+        { wording: 'Invalid category ID', handlerFile: 'category/category.controller.ts' },
         { wording: 'Invalid customer ID', handlerFile: 'customer/admin-customer.controller.ts' },
         { wording: 'Invalid brand ID', handlerFile: 'brand/brand.controller.ts' },
         { wording: 'Invalid enquiry ID', handlerFile: 'dealer-enquiry/dealer-enquiry.controller.ts' },
@@ -431,6 +437,7 @@ const main = async (): Promise<void> => {
         { wording: 'A valid transactionId is required', handlerFile: 'inventory/inventory-transaction.service.ts', builtFromLabel: true },
         { wording: 'A valid itemId is required', handlerFile: 'inventory/inventory-transaction.service.ts', builtFromLabel: true },        { wording: 'Invalid order ID', handlerFile: 'order/admin-order.controller.ts' },
         { wording: 'Invalid order ID', handlerFile: 'order/order.controller.ts' },
+        { wording: 'Invalid pre-order ID', handlerFile: 'pre-order/pre-order.controller.ts' },
         { wording: 'Invalid product ID', handlerFile: 'product/product.controller.ts' },
         { wording: 'Invalid combo ID', handlerFile: 'combo/combo.controller.ts' },
         { wording: 'Invalid campaign ID', handlerFile: 'promotion/promotion-admin.controller.ts' },

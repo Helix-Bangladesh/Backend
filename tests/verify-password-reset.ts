@@ -420,7 +420,7 @@ const main = async (): Promise<void> => {
         check(
             'the email has the expected recipient and subject',
             mail?.to === 'local@example.com' &&
-                mail?.subject === 'Reset your Toocki Bangladesh password'
+                mail?.subject === 'Reset your Helix password'
         );
 
         nextUser = null;

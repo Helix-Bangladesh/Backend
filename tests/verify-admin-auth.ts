@@ -804,8 +804,8 @@ const main = async (): Promise<void> => {
       `to=${deliveredTo}`
     );
     check(
-      'the email identifies the Toocki Bangladesh Admin code and its 5-minute expiry',
-      /Toocki Bangladesh Admin/i.test(loginEmail?.subject ?? '') &&
+      'the email identifies the Helix Admin code and its 5-minute expiry',
+      /Helix Admin/i.test(loginEmail?.subject ?? '') &&
         /expires in 5 minutes/i.test(loginEmail?.text ?? ''),
       loginEmail?.subject ?? 'missing'
     );
