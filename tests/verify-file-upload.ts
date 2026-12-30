@@ -39,7 +39,7 @@ import { createSingleFileUpload } from '../src/middleware/multipart-upload';
 import { validate } from '../src/middleware/validate.middleware';
 import { MediaController } from '../src/media/media.controller';
 import { mediaUploadSchema } from '../src/media/media-upload.schemas';
-import type { ImageKitService } from '../src/imagekit/imagekit.service';
+import { buildImageKitAssetUrl, type ImageKitService } from '../src/imagekit/imagekit.service';
 import type { MediaAssetType, MediaUploadResponseData } from '../src/media/media.types';
 import {
     EMPTY_IMAGE_MESSAGE,
@@ -415,6 +415,23 @@ const main = async (): Promise<void> => {
         MEDIA_IMAGE_MIME_ALLOWLIST.every((mime) => /^\.(jpg|png|webp)$/.test(MIME_TO_EXTENSION[mime])) &&
             Object.values(MIME_TO_EXTENSION).every((ext) => !/\.(php|svg|html|js)$/.test(ext)),
         Object.values(MIME_TO_EXTENSION).join(', ')
+    );
+
+    check(
+        'a stored upload URL keeps the endpoint path that ImageKit drops from its response',
+        buildImageKitAssetUrl(
+            'https://ik.imagekit.io/ce1winhi0/helix/',
+            '/helix/home-promise/strip.webp'
+        ) === 'https://ik.imagekit.io/ce1winhi0/helix/helix/home-promise/strip.webp',
+        String(buildImageKitAssetUrl('https://ik.imagekit.io/ce1winhi0/helix/', '/helix/home-promise/strip.webp'))
+    );
+    check(
+        'upload URL joining tolerates missing slashes and rejects an absent stored path',
+        buildImageKitAssetUrl('https://ik.imagekit.io/ce1winhi0/helix', 'helix/products/a.webp') ===
+            'https://ik.imagekit.io/ce1winhi0/helix/helix/products/a.webp' &&
+            buildImageKitAssetUrl('https://ik.imagekit.io/ce1winhi0/helix/', null) === null &&
+            buildImageKitAssetUrl('  ', '/helix/products/a.webp') === null,
+        'URL joining drifted at its boundaries'
     );
 
     const signatureMatrix: Array<[string, Buffer, string | null]> = [

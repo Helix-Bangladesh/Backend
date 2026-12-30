@@ -19,6 +19,26 @@ export interface ImageKitConfig {
 
 const TEST_FOLDER = '/helix/test';
 const DEFAULT_FILENAME_PREFIX = 'helix-test';
+
+/**
+ * ImageKit's upload response builds `url` from the account's root endpoint,
+ * dropping any path configured on `IMAGEKIT_URL_ENDPOINT`. Join the configured
+ * endpoint with the stored `filePath` instead, so the URL we persist resolves
+ * to the object we just uploaded.
+ */
+export const buildImageKitAssetUrl = (
+  urlEndpoint: string,
+  filePath: string | null | undefined
+): string | null => {
+  const endpoint = urlEndpoint.trim().replace(/\/+$/, '');
+  const assetPath = filePath?.trim().replace(/^\/+/, '');
+
+  if (!endpoint || !assetPath) {
+    return null;
+  }
+
+  return `${endpoint}/${assetPath}`;
+};
 /**
  * The ImageKit destination folder per asset type.
  *
@@ -190,7 +210,7 @@ export class ImageKitService {
       provider: 'imagekit',
       assetType,
       fileId: uploaded.fileId ?? null,
-      url: uploaded.url ?? null,
+      url: buildImageKitAssetUrl(this.config.urlEndpoint, uploaded.filePath) ?? uploaded.url ?? null,
       name: uploaded.name ?? null,
       width: typeof uploaded.width === 'number' ? uploaded.width : null,
       height: typeof uploaded.height === 'number' ? uploaded.height : null,
