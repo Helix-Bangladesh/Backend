@@ -38,7 +38,7 @@ router.post(
   // written, and a rejection that omitted it told the caller a value it had just
   // been allowed to send was invalid. `article` and `hero-slide` joined later for
   // the same reason.
-  validate({ body: mediaUploadSchema, message: 'assetType must be product, combo, campaign, brand-logo, article, or hero-slide' }),
+  validate({ body: mediaUploadSchema, message: 'assetType must be product, combo, campaign, brand-logo, article, hero-slide, home-promise, category-banner, or category-image' }),
   // Content check (P1.2). Deliberately after `validate`: a request that is wrong
   // in both ways must keep answering about assetType, which is what this route
   // has always done. Still before the controller, so nothing reaches ImageKit

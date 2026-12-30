@@ -34,6 +34,10 @@ import { adminBrandRoutes, brandPublicRoutes } from './brand/brand.routes';
 import { adminCategoryRoutes, categoryPublicRoutes } from './category/category.routes';
 import { adminHeroSlideRoutes, heroSlidePublicRoutes } from './hero-slide/hero-slide.routes';
 import {
+  adminHomePromiseBarRoutes,
+  homePromiseBarPublicRoutes,
+} from './home-promise-bar/home-promise-bar.routes';
+import {
   adminCategoryBannerRoutes,
   categoryBannerPublicRoutes,
 } from './category-banner/category-banner.routes';
@@ -312,6 +316,11 @@ const createApp = (options: CreateAppOptions = {}): express.Application => {
   // admin app. Public read returns only the active slides, in display order.
   app.use('/api/admin/hero-slides', adminHeroSlideRoutes);
   app.use('/api/hero-slides', heroSlidePublicRoutes);
+
+  // Homepage promise strip — one uploaded image below the hero, managed from the
+  // admin app. Disabled/empty falls back to the built-in Helix promise bar.
+  app.use('/api/admin/home-promise-bar', adminHomePromiseBarRoutes);
+  app.use('/api/home-promise-bar', homePromiseBarPublicRoutes);
 
   // Homepage category banners — wide image shown above each category's products,
   // uploaded from the admin app.

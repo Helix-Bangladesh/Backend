@@ -325,7 +325,7 @@ const buildMediaRouteProbeApp = (): express.Application => {
         }),
         // The same order as `media.routes.ts`, including the schema that rejects a
         // missing or unknown `assetType` before the guard ever sees the request.
-        validate({ body: mediaUploadSchema, message: 'assetType must be product, combo, campaign, brand-logo, article, or hero-slide' }),
+        validate({ body: mediaUploadSchema, message: 'assetType must be product, combo, campaign, brand-logo, article, hero-slide, home-promise, category-banner, or category-image' }),
         requireImageUpload(),
         (req: Request, res: Response, next: NextFunction) => {
             void mediaController.uploadImage(req, res).catch(next);
@@ -1269,7 +1269,7 @@ const main = async (): Promise<void> => {
             );
         }
 
-        for (const assetType of ['campaign', 'article', 'hero-slide', 'category-banner', 'category-image'] as const) {
+        for (const assetType of ['campaign', 'article', 'hero-slide', 'home-promise', 'category-banner', 'category-image'] as const) {
             const other = await uploadProbe(routePort, {
                 bytes: overGallery,
                 filename: 'poster.jpg',

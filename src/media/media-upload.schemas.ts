@@ -18,6 +18,7 @@ export const MEDIA_ASSET_TYPES = [
     'brand-logo',
     'article',
     'hero-slide',
+    'home-promise',
     'category-banner',
     'category-image',
 ] as const satisfies readonly MediaAssetType[];

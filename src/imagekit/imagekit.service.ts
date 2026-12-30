@@ -34,6 +34,7 @@ export const MEDIA_FOLDER_BY_TYPE: Record<MediaAssetType, string> = {
   'brand-logo': '/helix/brand-logos',
   article: '/helix/articles',
   'hero-slide': '/helix/hero-slides',
+  'home-promise': '/helix/home-promise',
   'category-banner': '/helix/category-banners',
   'category-image': '/helix/category-images',
   // Review images are temporarily disabled.
@@ -46,6 +47,7 @@ const MEDIA_FILENAME_PREFIX_BY_TYPE: Record<MediaAssetType, string> = {
   'brand-logo': 'helix-brand-logo',
   article: 'helix-article',
   'hero-slide': 'helix-hero-slide',
+  'home-promise': 'helix-home-promise',
   'category-banner': 'helix-category-banner',
   'category-image': 'helix-category-image',
   // Review images are temporarily disabled.
