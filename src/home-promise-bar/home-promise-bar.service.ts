@@ -5,6 +5,7 @@ import {
   MAX_HOME_PROMISE_BAR_URL_LENGTH,
   type HomePromiseBarSettingsValue,
 } from './home-promise-bar.model';
+import { normalizeImageKitUrlEndpoint } from '../imagekit/imagekit.service';
 
 type HttpError = Error & { statusCode?: number; code?: string };
 
@@ -73,7 +74,7 @@ const serialize = (
     enabled: settings?.enabled ?? DEFAULT_HOME_PROMISE_BAR_SETTINGS.enabled,
     imageUrl: repairLegacyHomePromiseBarImageUrl(
       storedImageUrl,
-      process.env.IMAGEKIT_URL_ENDPOINT
+      normalizeImageKitUrlEndpoint(process.env.IMAGEKIT_URL_ENDPOINT)
     ),
     altText: settings?.altText?.trim() ?? DEFAULT_HOME_PROMISE_BAR_SETTINGS.altText,
   };
@@ -96,7 +97,7 @@ export const normalizeHomePromiseBarPayload = (payload: unknown): HomePromiseBar
   const enabled = typeof body.enabled === 'boolean' ? body.enabled : false;
   const imageUrl = repairLegacyHomePromiseBarImageUrl(
     typeof body.imageUrl === 'string' ? body.imageUrl.trim() : '',
-    process.env.IMAGEKIT_URL_ENDPOINT
+    normalizeImageKitUrlEndpoint(process.env.IMAGEKIT_URL_ENDPOINT)
   );
   const altText = typeof body.altText === 'string' ? body.altText.trim() : '';
 

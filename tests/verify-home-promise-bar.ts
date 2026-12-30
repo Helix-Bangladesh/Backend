@@ -1,4 +1,5 @@
 import { repairLegacyHomePromiseBarImageUrl as repair } from '../src/home-promise-bar/home-promise-bar.service';
+import { normalizeImageKitUrlEndpoint as normalize } from '../src/imagekit/imagekit.service';
 
 const endpoint = 'https://ik.imagekit.io/ce1winhi0/helix/';
 const legacy = 'https://ik.imagekit.io/ce1winhi0/helix/home-promise/strip.webp';
@@ -10,7 +11,8 @@ const cases: Array<[string, string, string]> = [
   ['leaves site-relative paths unchanged', repair('/uploads/strip.webp', endpoint), '/uploads/strip.webp'],
   ['leaves other hosts unchanged', repair('https://example.com/strip.webp', endpoint), 'https://example.com/strip.webp'],
   ['leaves an empty URL unchanged', repair('', endpoint), ''],
-  ['does not rewrite an endpoint with no extra path', repair(legacy, 'https://ik.imagekit.io/ce1winhi0/'), legacy],
+  ['repairs when the deployment only configured the account root', repair(legacy, normalize('https://ik.imagekit.io/ce1winhi0/')), canonical],
+  ['normalizing an endpoint that already has the library path is a no-op', normalize(endpoint), 'https://ik.imagekit.io/ce1winhi0/helix'],
 ];
 
 let failed = false;

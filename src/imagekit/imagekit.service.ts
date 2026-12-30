@@ -20,11 +20,37 @@ export interface ImageKitConfig {
 const TEST_FOLDER = '/helix/test';
 const DEFAULT_FILENAME_PREFIX = 'helix-test';
 
+const IMAGEKIT_LIBRARY_ROOT = '/helix';
+
+/**
+ * Every upload lands under `/helix/...`, while ImageKit serves those objects
+ * beneath its URL-endpoint path (`/ce1winhi0/helix/...`). Deployments that only
+ * stored the account root still need that library path before URLs are built.
+ */
+export const normalizeImageKitUrlEndpoint = (value: string | undefined): string => {
+  const trimmed = value?.trim().replace(/\/+$/, '') ?? '';
+
+  if (!trimmed) return '';
+
+  try {
+    const endpoint = new URL(trimmed);
+    const segments = endpoint.pathname.split('/').filter(Boolean);
+
+    if (segments.length === 1) {
+      endpoint.pathname = `/${segments[0]}${IMAGEKIT_LIBRARY_ROOT}`;
+      return endpoint.toString().replace(/\/+$/, '');
+    }
+
+    return trimmed;
+  } catch {
+    return trimmed;
+  }
+};
+
 /**
  * ImageKit's upload response builds `url` from the account's root endpoint,
- * dropping any path configured on `IMAGEKIT_URL_ENDPOINT`. Join the configured
- * endpoint with the stored `filePath` instead, so the URL we persist resolves
- * to the object we just uploaded.
+ * dropping the URL-endpoint path. Join the normalized endpoint with the stored
+ * `filePath` instead, so the URL we persist resolves to the uploaded object.
  */
 export const buildImageKitAssetUrl = (
   urlEndpoint: string,
@@ -100,7 +126,7 @@ export class ImageKitService {
   readonly config: ImageKitConfig;
 
   constructor() {
-    const urlEndpoint = (process.env.IMAGEKIT_URL_ENDPOINT ?? '').trim();
+    const urlEndpoint = normalizeImageKitUrlEndpoint(process.env.IMAGEKIT_URL_ENDPOINT);
     const publicKey = (process.env.IMAGEKIT_PUBLIC_KEY ?? '').trim();
     const privateKey = (process.env.IMAGEKIT_PRIVATE_KEY ?? '').trim();
 
