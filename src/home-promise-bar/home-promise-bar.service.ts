@@ -24,14 +24,60 @@ const isSafeStoredImageUrl = (value: string): boolean =>
   value.startsWith('https://') ||
   (value.startsWith('/') && value[1] !== '/' && value[1] !== '\\');
 
+const PROMISE_BAR_IMAGE_FOLDER = '/helix/home-promise/';
+
+/**
+ * Uploads saved before the URL-builder fix omitted the path on
+ * IMAGEKIT_URL_ENDPOINT and returned a CDN 404. Their stored path still has the
+ * folder once, so insert the configured endpoint path once to make them valid.
+ */
+export const repairLegacyHomePromiseBarImageUrl = (
+  imageUrl: string,
+  urlEndpoint: string | undefined
+): string => {
+  const endpoint = urlEndpoint?.trim().replace(/\/+$/, '') ?? '';
+
+  if (!imageUrl || !endpoint) return imageUrl;
+
+  try {
+    const endpointUrl = new URL(endpoint);
+    const assetUrl = new URL(imageUrl);
+
+    if (assetUrl.origin !== endpointUrl.origin) return imageUrl;
+
+    const endpointPath = endpointUrl.pathname.replace(/\/+$/, '');
+    const accountPath = endpointUrl.pathname.split('/').filter(Boolean)[0] ?? '';
+
+    if (endpointPath === `/${accountPath}`) return imageUrl;
+
+    const canonicalFolder = `${endpointPath}${PROMISE_BAR_IMAGE_FOLDER}`;
+    const legacyFolder = `/${accountPath}${PROMISE_BAR_IMAGE_FOLDER}`;
+
+    if (assetUrl.pathname.startsWith(canonicalFolder)) return imageUrl;
+    if (!assetUrl.pathname.startsWith(legacyFolder)) return imageUrl;
+
+    const repairedPath = `${endpointPath}${assetUrl.pathname.slice(`/${accountPath}`.length)}`;
+    return `${endpointUrl.origin}${repairedPath}`;
+  } catch {
+    return imageUrl;
+  }
+};
+
 const serialize = (
   settings: Partial<HomePromiseBarSettingsValue> | null
-): HomePromiseBarSettingsValue => ({
-  singletonKey: 'home_promise_bar',
-  enabled: settings?.enabled ?? DEFAULT_HOME_PROMISE_BAR_SETTINGS.enabled,
-  imageUrl: settings?.imageUrl?.trim() ?? DEFAULT_HOME_PROMISE_BAR_SETTINGS.imageUrl,
-  altText: settings?.altText?.trim() ?? DEFAULT_HOME_PROMISE_BAR_SETTINGS.altText,
-});
+): HomePromiseBarSettingsValue => {
+  const storedImageUrl = settings?.imageUrl?.trim() ?? DEFAULT_HOME_PROMISE_BAR_SETTINGS.imageUrl;
+
+  return {
+    singletonKey: 'home_promise_bar',
+    enabled: settings?.enabled ?? DEFAULT_HOME_PROMISE_BAR_SETTINGS.enabled,
+    imageUrl: repairLegacyHomePromiseBarImageUrl(
+      storedImageUrl,
+      process.env.IMAGEKIT_URL_ENDPOINT
+    ),
+    altText: settings?.altText?.trim() ?? DEFAULT_HOME_PROMISE_BAR_SETTINGS.altText,
+  };
+};
 
 export const getHomePromiseBarSettings = async (): Promise<HomePromiseBarSettingsValue> => {
   const settings = await HomePromiseBarSettings.findOneAndUpdate(
@@ -48,7 +94,10 @@ export const getHomePromiseBarSettings = async (): Promise<HomePromiseBarSetting
 export const normalizeHomePromiseBarPayload = (payload: unknown): HomePromiseBarSettingsValue => {
   const body = (payload ?? {}) as Partial<HomePromiseBarSettingsValue>;
   const enabled = typeof body.enabled === 'boolean' ? body.enabled : false;
-  const imageUrl = typeof body.imageUrl === 'string' ? body.imageUrl.trim() : '';
+  const imageUrl = repairLegacyHomePromiseBarImageUrl(
+    typeof body.imageUrl === 'string' ? body.imageUrl.trim() : '',
+    process.env.IMAGEKIT_URL_ENDPOINT
+  );
   const altText = typeof body.altText === 'string' ? body.altText.trim() : '';
 
   if (!isSafeStoredImageUrl(imageUrl)) {
