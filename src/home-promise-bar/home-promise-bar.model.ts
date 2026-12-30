@@ -7,6 +7,7 @@ export type HomePromiseBarSettingsValue = {
   singletonKey: 'home_promise_bar';
   enabled: boolean;
   imageUrl: string;
+  mobileImageUrl: string;
   altText: string;
 };
 
@@ -21,6 +22,7 @@ export const DEFAULT_HOME_PROMISE_BAR_SETTINGS: HomePromiseBarSettingsValue = {
   singletonKey: 'home_promise_bar',
   enabled: false,
   imageUrl: '',
+  mobileImageUrl: '',
   altText: '',
 };
 
@@ -46,6 +48,15 @@ const HomePromiseBarSettingsSchema = new Schema<IHomePromiseBarSettingsDocument>
       maxlength: [
         MAX_HOME_PROMISE_BAR_URL_LENGTH,
         `Image URL cannot exceed ${MAX_HOME_PROMISE_BAR_URL_LENGTH} characters`,
+      ],
+    },
+    mobileImageUrl: {
+      type: String,
+      trim: true,
+      default: '',
+      maxlength: [
+        MAX_HOME_PROMISE_BAR_URL_LENGTH,
+        `Mobile image URL cannot exceed ${MAX_HOME_PROMISE_BAR_URL_LENGTH} characters`,
       ],
     },
     altText: {

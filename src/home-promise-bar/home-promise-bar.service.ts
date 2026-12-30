@@ -67,15 +67,19 @@ export const repairLegacyHomePromiseBarImageUrl = (
 const serialize = (
   settings: Partial<HomePromiseBarSettingsValue> | null
 ): HomePromiseBarSettingsValue => {
-  const storedImageUrl = settings?.imageUrl?.trim() ?? DEFAULT_HOME_PROMISE_BAR_SETTINGS.imageUrl;
+  const endpoint = normalizeImageKitUrlEndpoint(process.env.IMAGEKIT_URL_ENDPOINT);
+  const storedDesktop = settings?.imageUrl?.trim() ?? DEFAULT_HOME_PROMISE_BAR_SETTINGS.imageUrl;
+  const desktopImageUrl = repairLegacyHomePromiseBarImageUrl(storedDesktop, endpoint);
+  const storedMobile = settings?.mobileImageUrl?.trim();
+  const mobileImageUrl = storedMobile
+    ? repairLegacyHomePromiseBarImageUrl(storedMobile, endpoint)
+    : desktopImageUrl;
 
   return {
     singletonKey: 'home_promise_bar',
     enabled: settings?.enabled ?? DEFAULT_HOME_PROMISE_BAR_SETTINGS.enabled,
-    imageUrl: repairLegacyHomePromiseBarImageUrl(
-      storedImageUrl,
-      normalizeImageKitUrlEndpoint(process.env.IMAGEKIT_URL_ENDPOINT)
-    ),
+    imageUrl: desktopImageUrl,
+    mobileImageUrl,
     altText: settings?.altText?.trim() ?? DEFAULT_HOME_PROMISE_BAR_SETTINGS.altText,
   };
 };
@@ -95,24 +99,32 @@ export const getHomePromiseBarSettings = async (): Promise<HomePromiseBarSetting
 export const normalizeHomePromiseBarPayload = (payload: unknown): HomePromiseBarSettingsValue => {
   const body = (payload ?? {}) as Partial<HomePromiseBarSettingsValue>;
   const enabled = typeof body.enabled === 'boolean' ? body.enabled : false;
+  const endpoint = normalizeImageKitUrlEndpoint(process.env.IMAGEKIT_URL_ENDPOINT);
   const imageUrl = repairLegacyHomePromiseBarImageUrl(
     typeof body.imageUrl === 'string' ? body.imageUrl.trim() : '',
-    normalizeImageKitUrlEndpoint(process.env.IMAGEKIT_URL_ENDPOINT)
+    endpoint
+  );
+  const mobileImageUrl = repairLegacyHomePromiseBarImageUrl(
+    typeof body.mobileImageUrl === 'string' ? body.mobileImageUrl.trim() : '',
+    endpoint
   );
   const altText = typeof body.altText === 'string' ? body.altText.trim() : '';
 
-  if (!isSafeStoredImageUrl(imageUrl)) {
+  if (!isSafeStoredImageUrl(imageUrl) || !isSafeStoredImageUrl(mobileImageUrl)) {
     throw createHomePromiseBarError(
       400,
-      'Image URL must be an https:// URL or a site-relative path',
+      'Image URLs must be https:// URLs or site-relative paths',
       'invalid_home_promise_image_url'
     );
   }
 
-  if (imageUrl.length > MAX_HOME_PROMISE_BAR_URL_LENGTH) {
+  if (
+    imageUrl.length > MAX_HOME_PROMISE_BAR_URL_LENGTH ||
+    mobileImageUrl.length > MAX_HOME_PROMISE_BAR_URL_LENGTH
+  ) {
     throw createHomePromiseBarError(
       400,
-      `Image URL cannot exceed ${MAX_HOME_PROMISE_BAR_URL_LENGTH} characters`,
+      `Image URLs cannot exceed ${MAX_HOME_PROMISE_BAR_URL_LENGTH} characters`,
       'invalid_home_promise_image_url'
     );
   }
@@ -133,7 +145,7 @@ export const normalizeHomePromiseBarPayload = (payload: unknown): HomePromiseBar
     );
   }
 
-  return { singletonKey: 'home_promise_bar', enabled, imageUrl, altText };
+  return { singletonKey: 'home_promise_bar', enabled, imageUrl, mobileImageUrl, altText };
 };
 
 export const upsertHomePromiseBarSettings = async (
@@ -147,6 +159,7 @@ export const upsertHomePromiseBarSettings = async (
       $set: {
         enabled: normalized.enabled,
         imageUrl: normalized.imageUrl,
+        mobileImageUrl: normalized.mobileImageUrl,
         altText: normalized.altText,
       },
       $setOnInsert: { singletonKey: 'home_promise_bar' },

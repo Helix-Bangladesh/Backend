@@ -19,6 +19,7 @@ export const getPublicHomePromiseBar = async (_req: Request, res: Response): Pro
     promiseBar: {
       enabled: settings.enabled,
       imageUrl: settings.imageUrl,
+      mobileImageUrl: settings.mobileImageUrl,
       altText: settings.altText,
     },
   });

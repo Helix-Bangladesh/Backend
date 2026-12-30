@@ -13,6 +13,12 @@ export const homePromiseBarSettingsSchema = z.object({
       `Image URL cannot exceed ${MAX_HOME_PROMISE_BAR_URL_LENGTH} characters`
     )
     .optional(),
+  mobileImageUrl: safeUrlSchema()
+    .max(
+      MAX_HOME_PROMISE_BAR_URL_LENGTH,
+      `Mobile image URL cannot exceed ${MAX_HOME_PROMISE_BAR_URL_LENGTH} characters`
+    )
+    .optional(),
   altText: z
     .string()
     .trim()
