@@ -88,7 +88,7 @@ export const createAdminHeroSlide = async (
       entityType: 'HERO_SLIDE',
       entityId: slide.id,
       entityName: slide.altText || slide.imageUrl,
-      after: { imageUrl: slide.imageUrl, targetUrl: slide.targetUrl, order: slide.order, isActive: slide.isActive },
+      after: { imageUrl: slide.imageUrl, mobileImageUrl: slide.mobileImageUrl, targetUrl: slide.targetUrl, order: slide.order, isActive: slide.isActive },
     });
 
     res.status(201).json({ success: true, slide });
@@ -171,7 +171,7 @@ export const deleteAdminHeroSlide = async (
       entityId: id,
       entityName: before?.altText || before?.imageUrl,
       before: before
-        ? { imageUrl: before.imageUrl, targetUrl: before.targetUrl, order: before.order, isActive: before.isActive }
+        ? { imageUrl: before.imageUrl, mobileImageUrl: before.mobileImageUrl, targetUrl: before.targetUrl, order: before.order, isActive: before.isActive }
         : undefined,
     });
 

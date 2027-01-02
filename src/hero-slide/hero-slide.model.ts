@@ -21,8 +21,10 @@ export const MAX_HERO_SLIDE_ALT_LENGTH = 200;
 export const MAX_HERO_SLIDE_ORDER = 9999;
 
 export interface IHeroSlide {
-  /** Poster image. An absolute `https://` URL or a site-relative path. */
+  /** Desktop poster image. An absolute `https://` URL or a site-relative path. */
   imageUrl: string;
+  /** Optional dedicated mobile artwork shown below 768px; desktop is reused when empty. */
+  mobileImageUrl?: string;
   /** Where clicking the poster goes. Same two shapes as `imageUrl`. */
   targetUrl: string;
   /** Alternative text for screen readers and search engines. */
@@ -44,6 +46,12 @@ const HeroSlideSchema = new Schema<IHeroSlideDocument>(
       required: [true, 'Image URL is required'],
       trim: true,
       maxlength: [MAX_HERO_SLIDE_URL_LENGTH, `Image URL cannot exceed ${MAX_HERO_SLIDE_URL_LENGTH} characters`],
+    },
+    mobileImageUrl: {
+      type: String,
+      trim: true,
+      default: undefined,
+      maxlength: [MAX_HERO_SLIDE_URL_LENGTH, `Mobile image URL cannot exceed ${MAX_HERO_SLIDE_URL_LENGTH} characters`],
     },
     targetUrl: {
       type: String,

@@ -15,6 +15,7 @@ import type {
 export type HeroSlideView = {
   id: string;
   imageUrl: string;
+  mobileImageUrl?: string;
   targetUrl: string;
   altText?: string;
   order: number;
@@ -46,6 +47,7 @@ export const createHeroSlideError = (
 export const serializeHeroSlide = (slide: HeroSlideRecord): HeroSlideView => ({
   id: slide._id.toString(),
   imageUrl: slide.imageUrl,
+  mobileImageUrl: slide.mobileImageUrl,
   targetUrl: slide.targetUrl,
   // `undefined` is omitted by `res.json`, which keeps "no alt text" distinct from `""`.
   altText: slide.altText,
@@ -104,6 +106,7 @@ export const createHeroSlide = async (input: CreateHeroSlideInput): Promise<Hero
 
   const slide = await HeroSlide.create({
     imageUrl: input.imageUrl,
+    mobileImageUrl: input.mobileImageUrl || undefined,
     targetUrl: input.targetUrl,
     altText: input.altText,
     order,
@@ -126,6 +129,7 @@ export const updateHeroSlide = async (
   // Only the keys the caller sent are written: `undefined` means "leave it alone",
   // which is what makes the form's partial submissions safe.
   if (input.imageUrl !== undefined) slide.imageUrl = input.imageUrl;
+  if (input.mobileImageUrl !== undefined) slide.mobileImageUrl = input.mobileImageUrl || undefined;
   if (input.targetUrl !== undefined) slide.targetUrl = input.targetUrl;
   if (input.altText !== undefined) slide.altText = input.altText || undefined;
   if (input.order !== undefined) slide.order = input.order;

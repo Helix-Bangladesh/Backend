@@ -45,6 +45,10 @@ const orderField = optionalNumericField(z.coerce.number().int().min(0).max(MAX_H
 
 export const createHeroSlideSchema = z.object({
     imageUrl: imageUrlField,
+    // Blank means "clear / reuse desktop artwork", so '' is accepted by the URL guard.
+    mobileImageUrl: safeUrlSchema()
+        .max(MAX_HERO_SLIDE_URL_LENGTH, `Mobile image URL cannot exceed ${MAX_HERO_SLIDE_URL_LENGTH} characters`)
+        .optional(),
     targetUrl: targetUrlField,
     altText: altTextField.optional(),
     order: orderField,
