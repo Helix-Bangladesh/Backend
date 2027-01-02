@@ -46,8 +46,8 @@ import {
  * branch by leaving a field out.
  */
 
-/** Shared wording. The media route has returned this exact sentence since before P1.2. */
-export const UNSUPPORTED_IMAGE_MESSAGE = 'Only JPEG, PNG, and WebP images are allowed';
+/** Shared wording for every raster media upload. */
+export const UNSUPPORTED_IMAGE_MESSAGE = 'Only JPEG, PNG, WebP, and AVIF images are allowed';
 
 /**
  * The same rejection for a `brand-logo` upload, which additionally accepts SVG.
@@ -57,7 +57,7 @@ export const UNSUPPORTED_IMAGE_MESSAGE = 'Only JPEG, PNG, and WebP images are al
  * the admin UI promises — a brand logo is the only place an SVG is ever on
  * offer, so only that path gets the longer list.
  */
-export const UNSUPPORTED_BRAND_LOGO_MESSAGE = 'Only JPEG, PNG, WebP, and SVG images are allowed';
+export const UNSUPPORTED_BRAND_LOGO_MESSAGE = 'Only JPEG, PNG, WebP, AVIF, and SVG images are allowed';
 
 export const MISSING_IMAGE_MESSAGE = 'file is required';
 

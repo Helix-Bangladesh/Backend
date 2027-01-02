@@ -38,6 +38,9 @@ export const ACTIVITY_ENTITY_TYPES = [
     'DEALER_ENQUIRY',
     'WARRANTY_REGISTRATION',
     'PRE_ORDER',
+    'CUBEXO_PRODUCT',
+    'CUBEXO_SERIAL',
+    'CUBEXO_WARRANTY_REGISTRATION',
 ] as const;
 
 export type ActivityEntityType = (typeof ACTIVITY_ENTITY_TYPES)[number];

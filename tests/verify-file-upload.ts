@@ -147,6 +147,29 @@ const WEBP_BYTES = Buffer.concat([
     filler(64),
 ]);
 
+/** ISO-BMFF `ftyp` box builder: 16-byte header plus 4 bytes per compatible brand. */
+const makeFtypBox = (majorBrand: string, compatibleBrands: string[]): Buffer => {
+    const size = 16 + compatibleBrands.length * 4;
+    const box = Buffer.alloc(size);
+    box.writeUInt32BE(size, 0);
+    box.write('ftyp', 4, 'ascii');
+    box.write(majorBrand, 8, 'ascii');
+    compatibleBrands.forEach((brand, index) => box.write(brand, 16 + index * 4, 'ascii'));
+    return box;
+};
+
+/** Real AVIF: ftyp major brand `avif`, plus an image payload. */
+const AVIF_BYTES = Buffer.concat([makeFtypBox('avif', ['avif', 'mif1', 'miaf']), filler(64)]);
+
+/** Valid AVIF where `avif` is a compatible brand rather than the major brand. */
+const AVIF_COMPATIBLE_BYTES = Buffer.concat([makeFtypBox('mif1', ['mif1', 'miaf', 'avif']), filler(64)]);
+
+/** AVIF image sequence brand (`avis`) is also a valid AVIF container. */
+const AVIF_SEQUENCE_BYTES = Buffer.concat([makeFtypBox('avis', ['avis', 'msf1', 'avif']), filler(64)]);
+
+/** HEIC is the same ISO-BMFF family but is not AVIF and must remain refused. */
+const HEIC_BYTES = Buffer.concat([makeFtypBox('heic', ['heic', 'mif1', 'heix']), filler(64)]);
+
 const GIF_BYTES = Buffer.concat([Buffer.from('GIF89a', 'ascii'), filler(64)]);
 
 const SVG_BYTES = Buffer.from(
@@ -398,11 +421,12 @@ const main = async (): Promise<void> => {
     section('A. The allowlist and the sniffer');
 
     check(
-        'the allowlist is exactly JPEG, PNG and WebP',
-        MEDIA_IMAGE_MIME_ALLOWLIST.length === 3 &&
+        'the allowlist is exactly JPEG, PNG, WebP and AVIF',
+        MEDIA_IMAGE_MIME_ALLOWLIST.length === 4 &&
             MEDIA_IMAGE_MIME_ALLOWLIST.includes('image/jpeg') &&
             MEDIA_IMAGE_MIME_ALLOWLIST.includes('image/png') &&
-            MEDIA_IMAGE_MIME_ALLOWLIST.includes('image/webp'),
+            MEDIA_IMAGE_MIME_ALLOWLIST.includes('image/webp') &&
+            MEDIA_IMAGE_MIME_ALLOWLIST.includes('image/avif'),
         MEDIA_IMAGE_MIME_ALLOWLIST.join(', ')
     );
     check(
@@ -412,7 +436,7 @@ const main = async (): Promise<void> => {
     );
     check(
         'every allowlist member maps to an extension, and none is dangerous',
-        MEDIA_IMAGE_MIME_ALLOWLIST.every((mime) => /^\.(jpg|png|webp)$/.test(MIME_TO_EXTENSION[mime])) &&
+        MEDIA_IMAGE_MIME_ALLOWLIST.every((mime) => /^\.(jpg|png|webp|avif)$/.test(MIME_TO_EXTENSION[mime])) &&
             Object.values(MIME_TO_EXTENSION).every((ext) => !/\.(php|svg|html|js)$/.test(ext)),
         Object.values(MIME_TO_EXTENSION).join(', ')
     );
@@ -438,6 +462,10 @@ const main = async (): Promise<void> => {
         ['PNG', PNG_BYTES, 'image/png'],
         ['JPEG', JPEG_BYTES, 'image/jpeg'],
         ['WebP', WEBP_BYTES, 'image/webp'],
+        ['AVIF (major brand avif)', AVIF_BYTES, 'image/avif'],
+        ['AVIF (compatible brand avif)', AVIF_COMPATIBLE_BYTES, 'image/avif'],
+        ['AVIF image sequence (avis)', AVIF_SEQUENCE_BYTES, 'image/avif'],
+        ['HEIC (not AVIF)', HEIC_BYTES, null],
         ['GIF', GIF_BYTES, null],
         ['SVG', SVG_BYTES, null],
         ['a shell script', TEXT_BYTES, null],
@@ -473,9 +501,29 @@ const main = async (): Promise<void> => {
     );
 
     check(
-        'isAllowedImageMimeType accepts the three formats and nothing else',
+        'an ftyp box whose declared size stops before an avif brand is not AVIF',
+        detectImageMimeType(
+            Buffer.concat([
+                Buffer.from([0, 0, 0, 16]),
+                Buffer.from('ftypmif1', 'ascii'),
+                Buffer.from([0, 0, 0, 0]),
+                Buffer.from('avif', 'ascii'),
+            ])
+        ) === null,
+        'a brand outside the ftyp box was accepted'
+    );
+    check(
+        'a non-ftyp ISO-BMFF box carrying the letters avif is not AVIF',
+        detectImageMimeType(Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('moovavif', 'ascii'), filler(32)])) === null,
+        'the ftyp box type was not required'
+    );
+
+    check(
+        'isAllowedImageMimeType accepts the four raster formats and nothing else',
         isAllowedImageMimeType('image/jpeg') &&
             isAllowedImageMimeType('image/webp') &&
+            isAllowedImageMimeType('image/avif') &&
+            !isAllowedImageMimeType('image/heic') &&
             !isAllowedImageMimeType('image/gif') &&
             !isAllowedImageMimeType('image/svg+xml') &&
             !isAllowedImageMimeType('image/jpg') &&
@@ -527,6 +575,12 @@ const main = async (): Promise<void> => {
         buildImageFileName('helix-product', 'photo.jpg', 'image/webp', 'product')
     );
     check(
+        'AVIF bytes named photo.jpg are stored with the detected .avif extension',
+        buildImageFileName('helix-product', 'photo.jpg', 'image/avif', 'product').endsWith('.avif') &&
+            buildImageFileName('helix-product', 'photo.avif', 'image/avif', 'product').endsWith('.avif'),
+        buildImageFileName('helix-product', 'photo.jpg', 'image/avif', 'product')
+    );
+    check(
         'two names built from the same input differ (nothing is overwritten)',
         buildImageFileName('p', 'a.png', 'image/png', 'product') !== buildImageFileName('p', 'a.png', 'image/png', 'product'),
         'the unique suffix is missing'
@@ -553,6 +607,7 @@ const main = async (): Promise<void> => {
             ['JPEG', JPEG_BYTES, 'photo.jpg', 'image/jpeg', '.jpg'],
             ['PNG', PNG_BYTES, 'photo.png', 'image/png', '.png'],
             ['WebP', WEBP_BYTES, 'photo.webp', 'image/webp', '.webp'],
+            ['AVIF', AVIF_BYTES, 'photo.avif', 'image/avif', '.avif'],
         ] as Array<[string, Buffer, string, string, string]>) {
             const response = await uploadProbe(port, { bytes, filename, declaredType: expectedMime });
 
@@ -688,6 +743,32 @@ const main = async (): Promise<void> => {
             'and the client’s declaration is still reported back untouched for the audit trail',
             dataOf(declaredAsPng.body).declaredMimeType === 'image/png',
             String(dataOf(declaredAsPng.body).declaredMimeType)
+        );
+
+        const avifDeclaredAsPng = await uploadProbe(port, {
+            bytes: AVIF_BYTES,
+            filename: 'actually-avif.png',
+            declaredType: 'image/png',
+        });
+
+        check(
+            'AVIF bytes declared as image/png are stored as AVIF with .avif',
+            avifDeclaredAsPng.status === 201 &&
+                dataOf(avifDeclaredAsPng.body).mimeType === 'image/avif' &&
+                String(dataOf(avifDeclaredAsPng.body).storedName ?? '').endsWith('.avif'),
+            `status ${avifDeclaredAsPng.status} mime ${String(dataOf(avifDeclaredAsPng.body).mimeType)}`
+        );
+
+        const heic = await uploadProbe(port, {
+            bytes: HEIC_BYTES,
+            filename: 'photo.heic',
+            declaredType: 'image/heic',
+        });
+
+        check(
+            'HEIC bytes are refused (ISO-BMFF alone is not enough; an avif brand is required)',
+            isUnsupported(heic),
+            `status ${heic.status} body ${heic.text.slice(0, 90)}`
         );
 
         const declaredAsSvg = await uploadProbe(port, {
@@ -1010,7 +1091,7 @@ const main = async (): Promise<void> => {
     );
 
     check(
-        'the brand-logo allowlist is the global three plus SVG',
+        'the brand-logo allowlist is the global four plus SVG',
         BRAND_LOGO_MIME_ALLOWLIST.length === MEDIA_IMAGE_MIME_ALLOWLIST.length + 1 &&
             BRAND_LOGO_MIME_ALLOWLIST.includes('image/svg+xml') &&
             MEDIA_IMAGE_MIME_ALLOWLIST.every((mime) => BRAND_LOGO_MIME_ALLOWLIST.includes(mime)),
@@ -1018,7 +1099,8 @@ const main = async (): Promise<void> => {
     );
     check(
         'the global allowlist is UNCHANGED — SVG did not leak into it',
-        MEDIA_IMAGE_MIME_ALLOWLIST.length === 3 &&
+        MEDIA_IMAGE_MIME_ALLOWLIST.length === 4 &&
+            MEDIA_IMAGE_MIME_ALLOWLIST.includes('image/avif') &&
             !(MEDIA_IMAGE_MIME_ALLOWLIST as readonly string[]).includes('image/svg+xml') &&
             !(Object.values(MIME_TO_EXTENSION) as string[]).includes('.svg'),
         MEDIA_IMAGE_MIME_ALLOWLIST.join(', ')
@@ -1044,6 +1126,7 @@ const main = async (): Promise<void> => {
         detectBrandLogoMimeType(CLEAN_SVG_BYTES) === 'image/svg+xml' &&
             detectImageMimeType(CLEAN_SVG_BYTES) === null &&
             detectBrandLogoMimeType(PNG_BYTES) === 'image/png' &&
+            detectBrandLogoMimeType(AVIF_BYTES) === 'image/avif' &&
             detectBrandLogoMimeType(TEXT_BYTES) === null,
         'a brand-logo sniffer that accepts non-SVG text would store junk'
     );
@@ -1079,7 +1162,7 @@ const main = async (): Promise<void> => {
     );
     check(
         'the brand-logo rejection wording exists and names SVG',
-        UNSUPPORTED_BRAND_LOGO_MESSAGE === 'Only JPEG, PNG, WebP, and SVG images are allowed',
+        UNSUPPORTED_BRAND_LOGO_MESSAGE === 'Only JPEG, PNG, WebP, AVIF, and SVG images are allowed',
         UNSUPPORTED_BRAND_LOGO_MESSAGE
     );
     check(

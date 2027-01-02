@@ -260,6 +260,40 @@ export const warrantyRegistrationLimiter = rateLimit({
     },
 });
 
+/** CUBEXO HITECH warranty registration is an anonymous write with an optional receipt upload. */
+export const CUBEXO_WARRANTY_REGISTRATION_LIMIT = {
+    windowMs: 60 * 60 * 1000,
+    limit: 10,
+} as const;
+
+export const cubexoWarrantyRegistrationLimiter = rateLimit({
+    windowMs: CUBEXO_WARRANTY_REGISTRATION_LIMIT.windowMs,
+    limit: CUBEXO_WARRANTY_REGISTRATION_LIMIT.limit,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+        success: false,
+        message: 'Too many warranty registrations from this connection. Please try again later.',
+    },
+});
+
+/** Warranty verification is a read-like lookup: enough for concerned buyers, too few to enumerate serials. */
+export const CUBEXO_WARRANTY_CHECK_LIMIT = {
+    windowMs: 15 * 60 * 1000,
+    limit: 30,
+} as const;
+
+export const cubexoWarrantyCheckLimiter = rateLimit({
+    windowMs: CUBEXO_WARRANTY_CHECK_LIMIT.windowMs,
+    limit: CUBEXO_WARRANTY_CHECK_LIMIT.limit,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+        success: false,
+        message: 'Too many warranty checks from this connection. Please try again later.',
+    },
+});
+
 /** Anonymous write, like the warranty form: a customer pre-orders a few pieces at most. */
 export const PRE_ORDER_LIMIT = {
     windowMs: 60 * 60 * 1000,

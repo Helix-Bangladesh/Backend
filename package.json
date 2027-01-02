@@ -16,6 +16,7 @@
     "verify:api-types": "tsc -p tsconfig.api-check.json",
     "verify:unused-deps": "tsx scripts/verify-no-unused-deps.ts",
     "verify:route-guards": "tsx tests/verify-admin-route-guards.ts",
+    "verify:cubexo-warranty": "tsx tests/verify-cubexo-warranty.ts",
     "verify:validation": "tsx tests/verify-validation.ts",
     "verify:error-handler": "tsx tests/verify-error-handler.ts",
     "verify:security-headers": "tsx tests/verify-security-headers.ts",

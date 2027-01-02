@@ -270,6 +270,9 @@ const ENTITY_LABELS: Record<ActivityEntityType, string> = {
     DEALER_ENQUIRY: 'dealer enquiry',
     WARRANTY_REGISTRATION: 'warranty registration',
     PRE_ORDER: 'pre-order request',
+    CUBEXO_PRODUCT: 'CUBEXO warranty product',
+    CUBEXO_SERIAL: 'CUBEXO authorized serial',
+    CUBEXO_WARRANTY_REGISTRATION: 'CUBEXO warranty registration',
 };
 
 const ACTION_VERBS: Record<ActivityAction, string> = {

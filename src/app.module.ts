@@ -55,6 +55,10 @@ import {
   adminWarrantyRegistrationRoutes,
   warrantyRegistrationPublicRoutes,
 } from './warranty-registration/warranty-registration.routes';
+import {
+  adminCubexoWarrantyRoutes,
+  cubexoPublicRoutes,
+} from './cubexo-warranty/cubexo-warranty.routes';
 import { adminPreOrderRoutes, preOrderPublicRoutes } from './pre-order/pre-order.routes';
 import adminReviewRoutes from './review/admin-review.routes';
 import helmet from 'helmet';
@@ -343,6 +347,11 @@ const createApp = (options: CreateAppOptions = {}): express.Application => {
   // Warranty registrations — public form submissions + the admin's review list
   app.use('/api/admin/warranty-registrations', adminWarrantyRegistrationRoutes);
   app.use('/api/warranty-registrations', warrantyRegistrationPublicRoutes);
+
+  // CUBEXO HITECH official warranty service — registered serial inventory,
+  // privacy-safe verification and admin management inside the existing dashboard.
+  app.use('/api/admin/cubexo-warranty', adminCubexoWarrantyRoutes);
+  app.use('/api/cubexo', cubexoPublicRoutes);
 
   // Pre-orders — public form submissions + the admin's follow-up list
   app.use('/api/admin/pre-orders', adminPreOrderRoutes);

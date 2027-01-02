@@ -16,17 +16,12 @@ import type { MediaAssetType } from './media.types';
  * ImageKit client, no env, no Express — so it can be unit-tested and used as
  * middleware without a network, a database or credentials.
  *
- * ## Why the allowlist is three formats, not four
+ * ## Why the allowlist is four raster formats (GIF remains refused)
  *
- * The sniffer can recognise GIF, but `POST /api/media/images` has always
- * answered `'Only JPEG, PNG, and WebP images are allowed'` — so accepting a GIF
- * meant the message contradicted the behaviour, and the behaviour contradicted
- * the admin UI (which only ever offers those three: `lib/image-optimizer.ts`
- * sniffs magic bytes client-side and `accept="image/jpeg,image/png,image/webp"`
- * on the inputs). P1.2 aligned the behaviour to the message rather than the
- * message to the behaviour, so a GIF is now refused. GIF detection was deleted
- * rather than merely unlisted: an unreachable branch is a branch nobody
- * maintains.
+ * The sniffer can recognise GIF, but the media API deliberately refuses it. The
+ * admin UI offers the same raster formats: JPEG, PNG, WebP and AVIF. AVIF is an
+ * ISO-BMFF/AV1 format with strong compression for photos; its `ftyp` box is
+ * sniffed here by bytes, never by filename or the client's MIME declaration.
  *
  * ## What this is not
  *
@@ -38,7 +33,7 @@ import type { MediaAssetType } from './media.types';
  */
 
 /** Formats the API accepts. A GIF or SVG is deliberately not a member. */
-export type SupportedImageMimeType = 'image/jpeg' | 'image/png' | 'image/webp';
+export type SupportedImageMimeType = 'image/jpeg' | 'image/png' | 'image/webp' | 'image/avif';
 
 /**
  * Single source of truth for "may this be stored". Typed so the array cannot be
@@ -48,6 +43,7 @@ export const MEDIA_IMAGE_MIME_ALLOWLIST: readonly SupportedImageMimeType[] = [
   'image/jpeg',
   'image/png',
   'image/webp',
+  'image/avif',
 ];
 
 /**
@@ -59,6 +55,7 @@ export const MIME_TO_EXTENSION: Record<SupportedImageMimeType, string> = {
   'image/jpeg': '.jpg',
   'image/png': '.png',
   'image/webp': '.webp',
+  'image/avif': '.avif',
 };
 
 /** Ceiling for `POST /api/media/images`. Enforced by multer and re-checked by the controller. */
@@ -123,6 +120,22 @@ export const detectImageMimeType = (buffer: Buffer): SupportedImageMimeType | nu
   // WebP is a RIFF container: 'RIFF' <4-byte size> 'WEBP'.
   if (buffer.length >= 12 && buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP') {
     return 'image/webp';
+  }
+
+  // AVIF is ISO-BMFF: an `ftyp` box whose major or compatible brand is `avif`
+  // (still image) or `avis` (image sequence). Only the box header is inspected.
+  if (buffer.length >= 16 && buffer.toString('ascii', 4, 8) === 'ftyp') {
+    const declaredSize = buffer.readUInt32BE(0);
+    if (declaredSize >= 16) {
+      const boxEnd = Math.min(declaredSize, buffer.length);
+      const brands = [buffer.toString('ascii', 8, 12).toLowerCase()];
+      for (let offset = 16; offset + 4 <= boxEnd; offset += 4) {
+        brands.push(buffer.toString('ascii', offset, offset + 4).toLowerCase());
+      }
+      if (brands.includes('avif') || brands.includes('avis')) {
+        return 'image/avif';
+      }
+    }
   }
 
   return null;
@@ -198,11 +211,11 @@ export const buildImageFileName = (
  * are SVGs — so rasterising them would be a visible quality regression.
  * `brand-logo` is therefore the only asset type allowed to store `image/svg+xml`.
  *
- * The global allowlist above is deliberately NOT widened, and neither are
- * `SupportedImageMimeType` / `MIME_TO_EXTENSION` (which the whole upload pipeline
- * is typed against): `tests/verify-file-upload.ts` asserts the
- * product/combo/campaign allowlist is exactly JPEG, PNG and WebP, and an SVG sent
- * as a product is still refused. Everything brand-logo-specific lives in this
+ * The global raster allowlist above is deliberately NOT widened to SVG, and
+ * neither are `SupportedImageMimeType` / `MIME_TO_EXTENSION` (which the whole
+ * upload pipeline is typed against): `tests/verify-file-upload.ts` asserts the
+ * product/combo/campaign allowlist is exactly JPEG, PNG, WebP and AVIF, and an
+ * SVG sent as a product is still refused. Everything brand-logo-specific lives in this
  * block, so the answer is a function of `assetType` rather than a loosened rule.
  *
  * ## Why SVG also needs a content check
@@ -217,7 +230,7 @@ export const buildImageFileName = (
  */
 export type BrandLogoMimeType = SupportedImageMimeType | 'image/svg+xml';
 
-/** `brand-logo` accepts the global three plus SVG. */
+/** `brand-logo` accepts the global raster allowlist plus SVG. */
 export const BRAND_LOGO_MIME_ALLOWLIST: readonly BrandLogoMimeType[] = [
   ...MEDIA_IMAGE_MIME_ALLOWLIST,
   'image/svg+xml',
